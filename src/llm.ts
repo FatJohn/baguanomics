@@ -145,7 +145,8 @@ export async function callStructured<T>(p: CallStructuredParams<T>): Promise<T> 
     return result.output
   }
   catch (err) {
-    // 模型完全沒回文字（例如 thinking 用光 maxOutputTokens）時讀 output 會丟這個；usage 已記。
+    // 模型沒回文字且 finishReason 不是 stop（例如 thinking 用光 maxOutputTokens）時 generateText 照常回傳、usage 完整，
+    // 只有讀 result.output 才丟這個；錯誤物件不帶 usage，所以 try 裡要先 record 再讀 output。
     if (NoOutputGeneratedError.isInstance(err))
       throw new LlmOutputError(p.stage, err)
     if (NoObjectGeneratedError.isInstance(err)) {
