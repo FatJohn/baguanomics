@@ -57,7 +57,7 @@ export async function runConsolidator(
     try {
       const { markdown } = await callStructured({
         stage: 'consolidator',
-        system: buildConsolidatorSystemPrompt(vars),
+        system: buildConsolidatorSystemPrompt(vars, episodes.length),
         user: revision
           ? buildConsolidatorRevisionUserPrompt(
               revision.draft,

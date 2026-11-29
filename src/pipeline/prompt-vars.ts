@@ -18,9 +18,8 @@ export interface DeepPipelinePromptVars {
 export type SourcePromptVars = Omit<DeepPipelinePromptVars, 'forbiddenPhrases'>
 
 export const YT_PROMPT_VARS: SourcePromptVars = {
-  // 平台名（不含 episode-type 後綴）— 為了讓 segmenter / consolidator 的 yt prompt
-  // 字面與重構前 byte-for-byte 一致：原 segmenter 是「財經 YouTube 直播」、原 consolidator
-  // 是「財經 YouTube KOL」、兩處共用詞是 `YouTube`、`直播` 由 `episodeWord` 補上。
+  // 平台名（不含 episode-type 後綴）— segmenter 寫「財經 YouTube 直播」、consolidator
+  // 寫「財經 YouTube KOL」、兩處共用詞是 `YouTube`、`直播` 由 `episodeWord` 補上。
   sourceKindLabel: 'YouTube',
   episodeWord: '直播',
   digestTitlePrefix: 'YT Analyst Digest',

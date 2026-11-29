@@ -1,10 +1,12 @@
-import { describe, expect, it } from 'vitest'
+import type { EpisodeL3 } from '../sources/yt-transcript/schemas.js'
+import { describe, expect, it, vi } from 'vitest'
 import { TEST_YT_VARS } from '../__fixtures__/forbidden-phrases.js'
-import { buildTranscriptToDigestPrompt, extractVideoIdsFromEpisodes } from './transcript-to-digest.js'
+import { distillToDigest } from './build-digest.js'
+import { buildTranscriptToDigestPrompt, distillTranscriptToDigest, extractVideoIdsFromEpisodes } from './transcript-to-digest.js'
 
-// Pre-refactor baseline — captured BEFORE 把 yt 字眼參數化、用來保 yt path
-// byte-for-byte 不變。同 segmenter / lens / consolidator 紀律。
-const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 7 集的「萬言 Digest」markdown、由 consolidator 產出。
+vi.mock('./build-digest.js', () => ({ distillToDigest: vi.fn() }))
+
+const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 4 集的「萬言 Digest」markdown、由 consolidator 產出。
 你的任務：把這份 markdown 萃取成嚴格符合 DigestSchema 的 JSON。
 
 抽取原則：
@@ -21,19 +23,30 @@ const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 7 集�
 
 describe('buildTranscriptToDigestPrompt', () => {
   it('matches yt baseline byte-for-byte when given TEST_YT_VARS', () => {
-    // Invariance gate：注入 yt vars 後輸出必須與 pre-refactor baseline 完全一致、
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS)).toBe(YT_DISTILLER_PROMPT_BASELINE)
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, 4)).toBe(YT_DISTILLER_PROMPT_BASELINE)
   })
 
   it('mentions DigestSchema', () => {
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS)).toContain('DigestSchema')
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, 4)).toContain('DigestSchema')
   })
 })
 
 describe('buildTranscriptToDigestPrompt additional coverage', () => {
   it('keeps digestTitlePrefix-derived word for distiller source label', () => {
     // yt: digestTitlePrefix='YT Analyst Digest' → first word 'YT'
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS).split('\n')[0]).toContain('YT')
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, 4).split('\n')[0]).toContain('YT')
+  })
+})
+
+describe('buildTranscriptToDigestPrompt 依實際輸入描述素材', () => {
+  it.each([1, 4])('輸入 %i 集時 prompt 寫同一個集數', (n) => {
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, n).split('\n')[0]).toContain(`直播 ${n} 集的`)
+  })
+
+  it('distillTranscriptToDigest 依傳入的 episodes 數量組 system prompt', async () => {
+    const episodes = [{ episodeId: 'a', url: 'https://x.test/a' }, { episodeId: 'b', url: 'https://x.test/b' }] as unknown as EpisodeL3[]
+    await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
+    expect(vi.mocked(distillToDigest).mock.calls[0]?.[1]).toContain('直播 2 集的')
   })
 })
 

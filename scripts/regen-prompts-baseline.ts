@@ -13,7 +13,7 @@ const out: Record<string, string> = { segmenter: buildSegmenterSystemPrompt(vars
 const lenses = ['events', 'cited_sources', 'entities', 'reasoning_chains', 'impacts', 'analyst_frames'] as const
 for (const lens of lenses)
   out[`lens_${lens}`] = buildLensExtractorSystemPrompt(lens, vars)
-out.consolidator = buildConsolidatorSystemPrompt(vars)
+out.consolidator = buildConsolidatorSystemPrompt(vars, 4)
 writeFileSync(
   resolve(__dirname, '../src/pipeline/__fixtures__/yt-prompts-baseline.json'),
   `${JSON.stringify(out, null, 2)}\n`,
