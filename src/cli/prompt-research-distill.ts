@@ -1,4 +1,5 @@
 /* eslint-disable no-console -- CLI progress output */
+import type { CaptionCheck } from '../sources/yt-transcript/caption-check.js'
 import type { Digest, SourceSpec } from '../types.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
@@ -9,6 +10,7 @@ import { getLlmUsage, resolveModel, totalCostUsd } from '../llm.js'
 import { mergeDigests } from '../merger.js'
 import { DEFAULT_SOURCES } from '../sources/default-sources.js'
 import { dispatchSource } from '../sources/index.js'
+import { checkCaptions, failedChecks, formatFailedChecks, formatMissingCaption, formatMissingCaptions, missingCaptions, pinCheckedVideos } from '../sources/yt-transcript/caption-check.js'
 import { loadSpecs, unionForbiddenPhrases } from '../spec/load-specs.js'
 import { enforceLlmRunBudget, estimateTotalCalls } from './lib/llm-run-budget.js'
 import { estimatePromptResearchDistill } from './lib/prompt-research-distill-estimate.js'
@@ -25,6 +27,8 @@ export interface DistillOpts {
   dryRun: boolean
   /** 批次跑前預算閘門的確認旗標 */
   yes: boolean
+  /** 跳過開跑前檢查抓不到字幕的影片，否則有任何一支抓不到就不開跑 */
+  skipNoCaptions: boolean
 }
 
 export function parseSkillAdHoc(arg: string): SourceSpec {
@@ -59,9 +63,27 @@ export function resolveDistillSpecs(opts: DistillOpts): SourceSpec[] {
   return specs
 }
 
+const NO_SPECS_LEFT = '跳過沒字幕的影片後沒有剩下可跑的來源'
+
+/** 回傳開跑前擋下的原因；沒有就回 null。dry-run 印到 stderr，真跑丟錯。 */
+function captionBlocker(opts: DistillOpts, captions: readonly CaptionCheck[], specs: readonly SourceSpec[]): string | null {
+  if (failedChecks(captions).length > 0)
+    return formatFailedChecks(captions)
+  if (missingCaptions(captions).length > 0 && !opts.skipNoCaptions)
+    return formatMissingCaptions(captions)
+  if (opts.skipNoCaptions && specs.length === 0)
+    return NO_SPECS_LEFT
+  return null
+}
+
 export async function runDistill(opts: DistillOpts): Promise<string> {
-  const specs = resolveDistillSpecs(opts)
+  const resolved = resolveDistillSpecs(opts)
   const forbiddenPhrases = unionForbiddenPhrases(await loadSpecs(resolve(opts.specs)))
+  const captions = await checkCaptions(resolved)
+  const missing = missingCaptions(captions)
+  // 沒帶旗標又有缺時真跑會停下，dry-run 照原本的集數估算。
+  const specs = opts.skipNoCaptions || missing.length === 0 ? pinCheckedVideos(resolved, captions) : resolved
+  const blocker = captionBlocker(opts, captions, specs)
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
   const runDir = resolve(opts.out, `${runId}-run`)
   const estimate = estimatePromptResearchDistill(specs)
@@ -72,11 +94,20 @@ export async function runDistill(opts: DistillOpts): Promise<string> {
       model: resolveModel(),
       forbiddenPhrases: forbiddenPhrases.length,
       specs: specs.map(s => ({ slug: s.slug, kind: s.kind, pipeline: s.pipeline })),
+      captions,
+      ...(opts.skipNoCaptions ? { skipped: missing } : {}),
       estimated_calls: estimateTotalCalls(estimate),
       peak: estimate.peak,
     }, null, 2))
+    if (blocker)
+      console.error(`真跑會在呼叫 LLM 前停下：\n${blocker}`)
     return runDir
   }
+
+  if (blocker)
+    throw new Error(blocker)
+  for (const c of missing)
+    console.warn(`[skip] 沒有字幕：${formatMissingCaption(c)}`)
 
   enforceLlmRunBudget(estimate, {
     confirmed: opts.yes,
@@ -121,6 +152,7 @@ function parseCli(argv: string[]): DistillOpts {
       'out': { type: 'string', default: 'out' },
       'dry-run': { type: 'boolean', default: false },
       'yes': { type: 'boolean', default: false },
+      'skip-no-captions': { type: 'boolean', default: false },
     },
   })
   if (!values.specs)
@@ -132,6 +164,7 @@ function parseCli(argv: string[]): DistillOpts {
     out: values.out,
     dryRun: values['dry-run'],
     yes: values.yes,
+    skipNoCaptions: values['skip-no-captions'],
     ...(values.url ? { url: values.url } : {}),
     ...(values.playlist ? { playlist: values.playlist } : {}),
     ...(values.skill ? { skill: values.skill } : {}),

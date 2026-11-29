@@ -89,7 +89,10 @@ async function dispatchYt(spec: SourceSpec, runDir: string, ctx: DistillContext)
   }
   else {
     const html = await fetchStreamsPage(cfg.playlistUrl ?? '')
-    const videos = applySelectionFlags(parseStreamsHtml(html), { count: cfg.count })
+    const videos = applySelectionFlags(parseStreamsHtml(html), { count: cfg.count, ...(cfg.videoIds ? { videoIds: cfg.videoIds } : {}) })
+    const gone = (cfg.videoIds ?? []).filter(id => !videos.some(v => v.videoId === id))
+    if (gone.length > 0)
+      throw new Error(`直播頁上找不到開跑前檢查過的影片：${gone.join(', ')}`)
     inputs = await pMap(videos, 3, toTranscriptInput)
   }
   return runDeepPipeline(inputs, spec, runDir, { ...YT_PROMPT_VARS, forbiddenPhrases: ctx.forbiddenPhrases })

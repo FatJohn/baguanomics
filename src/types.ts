@@ -19,10 +19,12 @@ export const PipelineKindSchema = z.enum(['deep', 'light'])
 export type PipelineKind = z.infer<typeof PipelineKindSchema>
 
 // playlistUrl 取頻道直播頁最新 count 集；videoUrls 直接指定影片（任一必填）。
+// videoIds 只配 playlistUrl：跳過沒字幕的集數後，釘住開跑前檢查過的那幾集。
 export const YtSourceConfigSchema = z.object({
   playlistUrl: z.string().url().optional(),
   videoUrls: z.array(z.string().url()).min(1).optional(),
   count: z.number().int().positive().default(5),
+  videoIds: z.array(z.string().min(1)).min(1).optional(),
 }).refine(c => (c.playlistUrl === undefined) !== (c.videoUrls === undefined), {
   message: 'yt-transcript 的 config 要恰好提供 playlistUrl 或 videoUrls 其中一個',
 })
