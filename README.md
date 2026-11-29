@@ -51,6 +51,8 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 | `per-source/<slug>.json` | 每個來源的 digest |
 | `<slug>-consolidated.md` | YouTube 來源的跨集彙整 |
 | `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞與紅線 |
+| `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
+| `run-log.jsonl` | YouTube 來源各段的事件紀錄（完成、重試、截斷） |
 | `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段 |
 | `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
 | `compiled/summary.json` | 跳過的 agent、每份候選的新增行數與被濾掉的框架數 |
@@ -65,6 +67,15 @@ pnpm knip        # 未使用的檔案、export 與依賴
 ```
 
 改 `src/sources/yt-transcript/prompts.ts` 後跑 `pnpm exec tsx scripts/regen-prompts-baseline.ts`，fixture 的 diff 與 prompt 改動放同一個 commit。
+
+## 文件
+
+| 情境 | 檔案 |
+|---|---|
+| 系統由哪些部分組成、與 suanomics 的邊界、不做什麼 | [設計依據](docs/architecture/design-basis.md) |
+| 分支、commit、PR 流程與文件檢查 | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 程式碼規則與理由 | [程式碼規則](docs/rules/coding.md) |
+| AI coding agent 的入口 | [AGENTS.md](AGENTS.md) |
 
 ## 授權
 
