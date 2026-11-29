@@ -83,11 +83,11 @@ describe('runConsolidator', () => {
     logger.close()
   })
 
-  it('system prompt 依實際輸入的集數與發布日期描述素材', async () => {
+  it('system prompt 依實際輸入的集數描述素材', async () => {
     mockReturns(COMPLIANT_SUPPLEMENT)
     const logger = createLogger({ runId: 'run-15', runDir: dir })
     await runConsolidator(SAMPLE_L3, 'run-15', logger, TEST_YT_VARS)
-    expect(mockCall.mock.calls[0]?.[0].system).toContain('發布於 2026-04-21 的 1 集')
+    expect(mockCall.mock.calls[0]?.[0].system).toContain('KOL 的 1 集結構化 L3 資料')
     logger.close()
   })
 

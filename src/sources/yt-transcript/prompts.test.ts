@@ -2,13 +2,11 @@ import { readFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
-import { FIXTURE_EPISODES } from '../../__fixtures__/episode-dates.js'
 import { FIXTURE_FORBIDDEN_PHRASES, TEST_YT_VARS } from '../../__fixtures__/forbidden-phrases.js'
 import {
   buildConsolidatorSystemPrompt,
   buildLensExtractorSystemPrompt,
   buildSegmenterSystemPrompt,
-  describeEpisodeScope,
 } from './prompts.js'
 
 describe('buildSegmenterSystemPrompt', () => {
@@ -66,7 +64,7 @@ describe('buildLensExtractorSystemPrompt', () => {
 
 describe('buildConsolidatorSystemPrompt', () => {
   it('shouldListAllSupplementSections', () => {
-    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
     expect(p).toContain('Top Macro Themes')
     expect(p).toContain('Cross-Episode Analyst Frames')
     expect(p).toContain('Sector-Level Impact Map')
@@ -76,12 +74,12 @@ describe('buildConsolidatorSystemPrompt', () => {
   })
 
   it('shouldSpecifyTargetLength10to12kChars', () => {
-    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
     expect(p).toMatch(/10[,，]000.*12[,，]000/)
   })
 
   it('shouldBanTickerDirectionAndListForbiddenPhrases', () => {
-    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
     expect(p).toContain('ticker')
     expect(p).toContain('個股方向性')
     for (const phrase of FIXTURE_FORBIDDEN_PHRASES)
@@ -89,32 +87,17 @@ describe('buildConsolidatorSystemPrompt', () => {
   })
 })
 
-describe('describeEpisodeScope', () => {
-  it('單集只寫一個日期與 1 集', () => {
-    expect(describeEpisodeScope([{ publishedAt: '2026-11-27T12:00:00Z' }])).toBe('發布於 2026-11-27 的 1 集')
-  })
-
-  it('多集寫最早到最晚的發布日期與實際集數', () => {
-    expect(describeEpisodeScope(FIXTURE_EPISODES)).toBe('發布於 2026-11-21 至 2026-11-27 的 4 集')
-  })
-})
-
 describe('consolidator prompt 依實際輸入描述素材', () => {
-  it('輸入 1 集時寫 1 集', () => {
-    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, [{ publishedAt: '2026-11-27T12:00:00Z' }])
-    expect(p).toContain('KOL 發布於 2026-11-27 的 1 集結構化 L3 資料')
-    expect(p).toContain('<這 1 集中的具體 reference')
+  it.each([1, 4])('輸入 %i 集時 prompt 寫同一個集數', (n) => {
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, n)
+    expect(p).toContain(`KOL 的 ${n} 集結構化 L3 資料`)
+    expect(p).toContain(`<這 ${n} 集中的具體 reference`)
   })
 
-  it('輸入 4 集時寫 4 集', () => {
-    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
-    expect(p).toContain('KOL 發布於 2026-11-21 至 2026-11-27 的 4 集結構化 L3 資料')
-    expect(p).toContain('<這 4 集中的具體 reference')
-  })
-
-  it('不寫死 7 天或 7 集', () => {
-    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
-    expect(p).not.toMatch(/7 ?[天集]/)
+  it('不寫死期間與集數', () => {
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
+    for (const stale of ['過去 7 天', '的 7 集', '本週', 'This Week'])
+      expect(p).not.toContain(stale)
   })
 })
 
@@ -127,7 +110,7 @@ describe('數據解讀聚焦指示', () => {
   })
 
   it('consolidator Section 2 要求數據解讀型 frames 優先', () => {
-    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
     expect(p).toContain('數據解讀型')
   })
 })
@@ -169,6 +152,6 @@ describe('yT prompt-vars byte-for-byte snapshot', () => {
   })
 
   it('consolidator prompt with TEST_YT_VARS matches baseline exactly', () => {
-    expect(buildConsolidatorSystemPrompt(TEST_YT_VARS, FIXTURE_EPISODES)).toBe(baseline.consolidator)
+    expect(buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)).toBe(baseline.consolidator)
   })
 })

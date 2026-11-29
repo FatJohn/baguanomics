@@ -1,5 +1,4 @@
 import type { DeepPipelinePromptVars } from '../../pipeline/prompt-vars.js'
-import type { EpisodeL3 } from './schemas.js'
 
 export type LensName
   = | 'events' | 'cited_sources' | 'entities'
@@ -113,28 +112,18 @@ ${buildLensSpecific(lens, vars)}
 ${complianceClause(vars)}`
 }
 
-// publishedAt 經 Zod datetime() 驗證、固定是 UTC 的 ISO 字串，取前 10 碼即日期。
-export function describeEpisodeScope(episodes: readonly Pick<EpisodeL3, 'publishedAt'>[]): string {
-  const dates = episodes.map(ep => ep.publishedAt.slice(0, 10)).sort()
-  const first = dates[0]
-  const last = dates.at(-1)
-  if (!first || !last)
-    return `${episodes.length} 集`
-  const period = first === last ? first : `${first} 至 ${last}`
-  return `發布於 ${period} 的 ${episodes.length} 集`
-}
-
-export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, episodes: readonly Pick<EpisodeL3, 'publishedAt'>[]): string {
+// 只寫集數不寫期間：playlist 的 publishedAt 是從「N 天前」估的、--url 抓不到 metadata 時是執行當下，寫成日期會給模型錯的期間。
+export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, episodeCount: number): string {
   return `你是總經分析師的研究助理。
 
-收到財經 ${vars.sourceKindLabel} KOL ${describeEpisodeScope(episodes)}結構化 L3 資料（segmenter + 6 lenses per episode）、
+收到財經 ${vars.sourceKindLabel} KOL 的 ${episodeCount} 集結構化 L3 資料（segmenter + 6 lenses per episode）、
 需要萃取出一份「萬言分析師 Digest」、作為 AI 新聞分析 agent 的系統 prompt 參考。
 
 【輸出章節架構】必須完整包含、依此順序、每節要深入展開、不得只列條目：
 
 # ${vars.digestTitlePrefix} · <run-id>
 
-## 1. Top Macro Themes This Week（至少 2,000 字）
+## 1. Top Macro Themes（至少 2,000 字）
 3–5 條核心總經主軸、每條必須展開 ≥ 400 字、包含：事件脈絡、背後驅動力、跨市場連動、可能演變路徑。
 
 ## 2. Cross-Episode Analyst Frames（至少 4,500 字、本 digest 骨幹）
@@ -142,7 +131,7 @@ export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, epis
 ### Frame N：<招式一句話命名>
 **適用情境：** <何時套用、具體 setup>
 **邏輯敘事：** <完整推論鏈條、至少 3 個中間步驟、150 字以上>
-**實證觀察：** <這 ${episodes.length} 集中的具體 reference、含 segmentRef>
+**實證觀察：** <這 ${episodeCount} 集中的具體 reference、含 segmentRef>
 其中「數據解讀型」frames（數據拆解、供需對沖、央行語言學、數據與敘事矛盾辨識）優先收錄、佔比過半為佳。
 
 ## 3. Sector-Level Impact Map（至少 1,500 字）

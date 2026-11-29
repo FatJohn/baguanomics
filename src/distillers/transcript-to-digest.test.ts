@@ -1,9 +1,12 @@
-import { describe, expect, it } from 'vitest'
-import { FIXTURE_EPISODES } from '../__fixtures__/episode-dates.js'
+import type { EpisodeL3 } from '../sources/yt-transcript/schemas.js'
+import { describe, expect, it, vi } from 'vitest'
 import { TEST_YT_VARS } from '../__fixtures__/forbidden-phrases.js'
-import { buildTranscriptToDigestPrompt, extractVideoIdsFromEpisodes } from './transcript-to-digest.js'
+import { distillToDigest } from './build-digest.js'
+import { buildTranscriptToDigestPrompt, distillTranscriptToDigest, extractVideoIdsFromEpisodes } from './transcript-to-digest.js'
 
-const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播、發布於 2026-11-21 至 2026-11-27 的 4 集的「萬言 Digest」markdown、由 consolidator 產出。
+vi.mock('./build-digest.js', () => ({ distillToDigest: vi.fn() }))
+
+const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 4 集的「萬言 Digest」markdown、由 consolidator 產出。
 你的任務：把這份 markdown 萃取成嚴格符合 DigestSchema 的 JSON。
 
 抽取原則：
@@ -20,31 +23,30 @@ const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播、發�
 
 describe('buildTranscriptToDigestPrompt', () => {
   it('matches yt baseline byte-for-byte when given TEST_YT_VARS', () => {
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES)).toBe(YT_DISTILLER_PROMPT_BASELINE)
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, 4)).toBe(YT_DISTILLER_PROMPT_BASELINE)
   })
 
   it('mentions DigestSchema', () => {
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES)).toContain('DigestSchema')
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, 4)).toContain('DigestSchema')
   })
 })
 
 describe('buildTranscriptToDigestPrompt additional coverage', () => {
   it('keeps digestTitlePrefix-derived word for distiller source label', () => {
     // yt: digestTitlePrefix='YT Analyst Digest' → first word 'YT'
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES).split('\n')[0]).toContain('YT')
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, 4).split('\n')[0]).toContain('YT')
   })
 })
 
 describe('buildTranscriptToDigestPrompt 依實際輸入描述素材', () => {
-  it('輸入 1 集時寫 1 集', () => {
-    const p = buildTranscriptToDigestPrompt(TEST_YT_VARS, [{ publishedAt: '2026-11-27T12:00:00Z' }])
-    expect(p.split('\n')[0]).toContain('發布於 2026-11-27 的 1 集')
+  it.each([1, 4])('輸入 %i 集時 prompt 寫同一個集數', (n) => {
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, n).split('\n')[0]).toContain(`直播 ${n} 集的`)
   })
 
-  it('輸入 4 集時寫 4 集，且不寫死 7 集', () => {
-    const p = buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
-    expect(p.split('\n')[0]).toContain('發布於 2026-11-21 至 2026-11-27 的 4 集')
-    expect(p).not.toMatch(/7 ?[天集]/)
+  it('distillTranscriptToDigest 依傳入的 episodes 數量組 system prompt', async () => {
+    const episodes = [{ episodeId: 'a', url: 'https://x.test/a' }, { episodeId: 'b', url: 'https://x.test/b' }] as unknown as EpisodeL3[]
+    await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
+    expect(vi.mocked(distillToDigest).mock.calls[0]?.[1]).toContain('直播 2 集的')
   })
 })
 
