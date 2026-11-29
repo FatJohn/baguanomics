@@ -25,4 +25,11 @@ describe('dispatchSource：直播頁來源', () => {
     const inputs = runDeepPipelineMock.mock.calls[0]?.[0] as Array<{ episodeId: string }>
     expect(inputs.map(i => i.episodeId)).toEqual(['lockupVid01', 'lockupVid03'])
   })
+
+  it('釘住的集數在直播頁上找不到時丟錯並列出 id，不跑 pipeline', async () => {
+    runDeepPipelineMock.mockClear()
+    const spec: SourceSpec = { kind: 'yt-transcript', slug: 's', displayName: 'd', pipeline: 'deep', config: { playlistUrl: 'https://www.youtube.com/@x/streams', count: 2, videoIds: ['lockupVid01', 'goneVideo01'] } }
+    await expect(dispatchSource(spec, '.', { forbiddenPhrases: FIXTURE_FORBIDDEN_PHRASES })).rejects.toThrow(/goneVideo01/)
+    expect(runDeepPipelineMock).not.toHaveBeenCalled()
+  })
 })

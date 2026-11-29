@@ -26,7 +26,7 @@
    cp .env.example .env
    ```
 
-3. 用 `--dry-run` 看估算。這一步不呼叫 LLM，只印出會跑哪些來源、每支影片抓不抓得到字幕、最壞情況的呼叫數與尖峰並行。檢查字幕會向 YouTube 逐支抓一次字幕。
+3. 用 `--dry-run` 看估算。這一步不呼叫 LLM，只印出會跑哪些來源、每支影片抓不抓得到字幕、最壞情況的呼叫數與尖峰並行。檢查字幕會向 YouTube 逐支抓字幕，所以要連得到 YouTube；直播頁抓不到時以 1 結束，不印估算。
 
    ```bash
    pnpm distill --specs <suanomics>/docs/prompt-specs/agents \
@@ -48,7 +48,7 @@
    }
    ```
 
-   有影片抓不到字幕時，stderr 另外列出這些影片。加 `--skip-no-captions` 時 `skipped` 列出會跳過的影片，`estimated_calls` 只算其餘影片。
+   有影片沒有字幕或檢查時請求失敗，stderr 另外列出這些影片與真跑會停下的原因。加 `--skip-no-captions` 時 `skipped` 列出會跳過的影片，`estimated_calls` 只算其餘影片。
 
 4. 拿掉 `--dry-run` 真跑。stderr 的最後印出呼叫次數與花費，stdout 的最後一行是 run 目錄的路徑。
 
@@ -88,7 +88,7 @@
 | `--out <目錄>` | run 目錄建在哪裡，預設 `out` |
 | `--kind <類型>` | 只跑某一類來源：`yt-transcript`、`skill-markdown`、`custom-text` |
 | `--yes` | 估算超過 500 次呼叫或尖峰並行超過 10 時仍然執行 |
-| `--skip-no-captions` | 跳過開跑前抓不到字幕的影片，只跑其餘影片；跳過的影片印在 stderr |
+| `--skip-no-captions` | 跳過開跑前確定沒有字幕的影片，只跑其餘影片；真跑時跳過的影片印在 stderr，dry-run 列在 `skipped` |
 
 ## 結束碼與常見狀況
 
@@ -96,7 +96,8 @@
 |---|---|---|
 | 估算超過門檻又沒加 `--yes` | distill 印出逐項估算後以 3 結束，沒有呼叫 LLM | 少給幾個 `--url` 或調低 `--count`；確定要跑才加 `--yes` |
 | 累計花費達 `BAGUANOMICS_MAX_USD` | 下一次呼叫前丟錯，以 1 結束；`llm-usage.json` 仍會寫出 | 看 `llm-usage.json` 哪一段花得多，再決定縮小素材或調高上限 |
-| 有影片抓不到字幕 | 開跑前列出全部抓不到字幕的影片，以 1 結束，沒有呼叫 LLM | 換掉這些影片，或加 `--skip-no-captions` 跳過 |
+| 有影片沒有字幕 | 開跑前列出全部沒字幕的影片，以 1 結束，沒有呼叫 LLM | 換掉這些影片，或加 `--skip-no-captions` 跳過 |
+| 檢查字幕時請求失敗 | 開跑前列出請求失敗的影片，以 1 結束，沒有呼叫 LLM；`--skip-no-captions` 不跳過這些影片 | 多半是被 YouTube 限流或網路中斷，稍後再試 |
 | 加了 `--skip-no-captions` 但全部影片都抓不到字幕 | 丟錯「沒有剩下可跑的來源」，以 1 結束，沒有呼叫 LLM | 換有字幕的影片 |
 | `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model | 改用列出的 model |
 | 規格檔格式不符 | 丟錯並指出哪個檔缺哪個段落 | 在 suanomics 重產規格檔 |

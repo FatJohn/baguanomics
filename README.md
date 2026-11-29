@@ -36,7 +36,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 
 YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill 與文字檔只走 distill。
 
-開跑前（含 `--dry-run`）會向 YouTube 逐支抓一次字幕，不呼叫 LLM。有影片抓不到字幕時，真跑在任何 LLM 呼叫之前停下，並列出全部抓不到的影片。加 `--skip-no-captions` 則跳過它們，估算也只算其餘影片。
+開跑前（含 `--dry-run`）會向 YouTube 逐支抓字幕，不呼叫 LLM；真跑時抓逐字稿會再抓一次。有影片沒有字幕時，真跑在任何 LLM 呼叫之前停下，並列出全部沒字幕的影片。加 `--skip-no-captions` 則跳過它們，估算也只算其餘影片。檢查時請求失敗（例如被限流）判斷不了有沒有字幕，一律停下，不會被跳過。
 
 ## 花費控制
 

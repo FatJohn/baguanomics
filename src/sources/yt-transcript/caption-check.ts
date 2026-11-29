@@ -5,7 +5,8 @@ import { pMap } from '../dispatch-helpers.js'
 import { applySelectionFlags, fetchStreamsPage, parseStreamsHtml } from './playlist-resolver.js'
 import { extractVideoId, fetchTranscript, YoutubeError } from './transcript-fetcher.js'
 
-// 開跑前逐支抓一次字幕，只對 YouTube 發請求、不碰 LLM；真跑時 dispatch 會再抓一次。
+// 開跑前逐支抓字幕（語系照 fetchTranscript 的順序試），只對 YouTube 發請求、不碰 LLM；
+// 真跑時 dispatch 會再抓一次。
 
 interface CheckedVideo { slug: string, videoId: string, url: string }
 
@@ -62,8 +63,22 @@ export async function checkCaptions(specs: readonly SourceSpec[], deps: CaptionC
 
 type MissingCaption = Extract<CaptionCheck, { hasCaptions: false }>
 
+/** 確定沒字幕或影片不存在；請求失敗（限流、斷線）不算，見 failedChecks。 */
 export function missingCaptions(checks: readonly CaptionCheck[]): MissingCaption[] {
-  return checks.filter((c): c is MissingCaption => !c.hasCaptions)
+  return checks.filter((c): c is MissingCaption => !c.hasCaptions && c.reason !== 'fetch_failed')
+}
+
+export function failedChecks(checks: readonly CaptionCheck[]): MissingCaption[] {
+  return checks.filter((c): c is MissingCaption => !c.hasCaptions && c.reason === 'fetch_failed')
+}
+
+export function formatFailedChecks(checks: readonly CaptionCheck[]): string {
+  const failed = failedChecks(checks)
+  return [
+    `有 ${failed.length} 支影片檢查字幕時請求失敗，判斷不了有沒有字幕，沒有呼叫 LLM：`,
+    ...failed.map(c => `- ${formatMissingCaption(c)}`),
+    '可能是被 YouTube 限流或網路中斷，稍後再試；--skip-no-captions 不會跳過這些影片。',
+  ].join('\n')
 }
 
 export function formatMissingCaption(c: MissingCaption): string {
@@ -80,16 +95,20 @@ export function formatMissingCaptions(checks: readonly CaptionCheck[]): string {
   ].join('\n')
 }
 
-/** 拿掉沒字幕的影片；整個來源都沒字幕時拿掉該來源。直播頁來源改成釘住有字幕的 videoIds。 */
-export function skipMissingCaptions(specs: readonly SourceSpec[], checks: readonly CaptionCheck[]): SourceSpec[] {
+/**
+ * 拿掉確定沒字幕的影片，整個來源都沒有時拿掉該來源。直播頁來源一律釘住檢查過的 videoIds，
+ * 免得 dispatch 重抓直播頁時換到沒檢查過的集數。
+ */
+export function pinCheckedVideos(specs: readonly SourceSpec[], checks: readonly CaptionCheck[]): SourceSpec[] {
+  const missingKeys = new Set(missingCaptions(checks).map(c => `${c.slug}\n${c.videoId}`))
   const out: SourceSpec[] = []
   for (const spec of specs) {
     const own = checks.filter(c => c.slug === spec.slug)
-    if (spec.kind !== 'yt-transcript' || own.every(c => c.hasCaptions)) {
+    if (spec.kind !== 'yt-transcript' || own.length === 0) {
       out.push(spec)
       continue
     }
-    const keptIds = own.filter(c => c.hasCaptions).map(c => c.videoId)
+    const keptIds = own.filter(c => !missingKeys.has(`${c.slug}\n${c.videoId}`)).map(c => c.videoId)
     if (keptIds.length === 0)
       continue
     const urls = spec.config.videoUrls
