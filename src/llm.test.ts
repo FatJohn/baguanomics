@@ -86,6 +86,18 @@ describe('callStructured', () => {
     expect(totalCostUsd()).toBeGreaterThan(before)
   })
 
+  it('noObjectGeneratedError 拿不到 usage 時仍記一筆 0 token 的紀錄，不略過', async () => {
+    generateTextMock.mockRejectedValue(new NoObjectGeneratedError({
+      message: 'bad',
+      text: '',
+      response: { id: 'r', timestamp: new Date(), modelId: 'm' },
+      usage: undefined as never,
+      finishReason: 'stop',
+    }))
+    await expect(callStructured(params)).rejects.toBeInstanceOf(LlmOutputError)
+    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-haiku-5-5', inputTokens: 0, outputTokens: 0, costUsd: 0 }])
+  })
+
   it('haiku 輸入超過 100K token 時改用 5 倍單價估算', () => {
     const small = computeCostUsd('claude-haiku-5-5', { inputTokens: 100_000, outputTokens: 1000 })
     const big = computeCostUsd('claude-haiku-5-5', { inputTokens: 100_001, outputTokens: 1000 })

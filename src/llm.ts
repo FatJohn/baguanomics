@@ -150,8 +150,8 @@ export async function callStructured<T>(p: CallStructuredParams<T>): Promise<T> 
     if (NoOutputGeneratedError.isInstance(err))
       throw new LlmOutputError(p.stage, err)
     if (NoObjectGeneratedError.isInstance(err)) {
-      if (err.usage)
-        record(p.stage, model, err.usage)
+      // SDK 型別允許 usage 缺席：仍記一筆 0 token，讓帳本看得到這次呼叫，代價是這筆花費低估成 0。
+      record(p.stage, model, err.usage ?? { inputTokens: undefined, outputTokens: undefined })
       throw new LlmOutputError(p.stage, err)
     }
     throw err
