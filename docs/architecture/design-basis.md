@@ -60,7 +60,7 @@ flowchart LR
 
 規格檔的格式由 suanomics 決定，寫在它的 [目標 prompt 規格的〈格式〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#格式)。解析器只認那份文件列的結構，認不出就丟錯：缺 `- agent:`、`- frame-style:`、`## 現行 prompt` 段，或 prompt 的 fence 不合規定，都會讓執行失敗，不會帶著殘缺的規格繼續跑。
 
-禁用語、抽象評價贅詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。
+合規檢查用的禁用語清單、抽象評價贅詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。consolidator 與兩個 distiller 的 prompt 文字裡寫了幾個禁用詞當改寫範例（consolidator 另有一張「禁用詞→建議替代詞」對照），那是給模型的示範，掃描與過濾只用規格檔的清單。
 
 ## 蒸餾流程
 
@@ -80,7 +80,7 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 | consolidator | 把各集的 lens 結果寫成一份跨集彙整稿，並做合規掃描 | `CONSOLIDATOR_MAX_ATTEMPTS` | 每個來源一次 |
 | distill | 從彙整稿取出 digest | `DISTILL_MAX_ATTEMPTS` | 每個來源一次 |
 
-多個來源之間依序跑；尖峰並行是 `EPISODE_CONCURRENCY` 乘 `LENS_CONCURRENCY`。deep 路徑的每個事件寫進 run 目錄的 `run-log.jsonl`。
+多個來源之間依序跑；尖峰並行是 `EPISODE_CONCURRENCY` 乘 `LENS_CONCURRENCY`。segmenter、lens、consolidator 三段的完成、重試與截斷事件寫進 run 目錄的 `run-log.jsonl`；distill 段不寫事件。
 
 ## 合規
 
@@ -114,5 +114,5 @@ lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘�
 - 寫入 suanomics 的任何檔案，或自動把候選 prompt 併進 suanomics。
 - 以 package 依賴的方式引用 suanomics 的程式。
 - 對 frame-style 為 `none` 的 agent 產候選。
-- agent 框架、Anthropic 以外的 LLM provider，以及 `ai` 套件以外的 LLM SDK。
+- agent 框架，以及 `ai` 套件以外的 LLM SDK。
 - podcast-rss 來源：語音轉文字的選型在 GitHub issue〈podcast-rss 語音轉文字選型〉決定之前不接回。

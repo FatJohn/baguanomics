@@ -52,7 +52,7 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 | `<slug>-consolidated.md` | YouTube 來源的跨集彙整 |
 | `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞與紅線 |
 | `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
-| `run-log.jsonl` | YouTube 來源各段的事件紀錄（完成、重試、截斷） |
+| `run-log.jsonl` | YouTube 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
 | `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段 |
 | `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
 | `compiled/summary.json` | 跳過的 agent、每份候選的新增行數與被濾掉的框架數 |

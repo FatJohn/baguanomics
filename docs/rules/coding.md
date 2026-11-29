@@ -23,9 +23,9 @@
 
 分開 commit，review 時才能把「沒改行為」的部分快速看過、把注意力留給行為變更；出問題時也能單獨 revert。commit message 的 `[STRUCTURAL]`／`[BEHAVIORAL]` tag 由 commitlint 強制，但 tag 與內容是否相符只能靠人判斷。
 
-### 從 suanomics 或其他 repo 搬檔時，第一個 commit 原樣搬並標 `[STRUCTURAL]`，改寫放在之後的 commit；搬來的檔在檔頭註解寫出來源路徑（HIGH）
+### 從 suanomics 或其他 repo 搬檔時，第一個 commit 原樣搬並標 `[STRUCTURAL]`，改寫放在之後的 commit；搬進 `src/` 的檔在檔頭註解寫出來源路徑（HIGH）
 
-原樣搬的 commit 讓 reviewer 能對照搬來的內容與改寫的差異。兩個 repo 沒有 package 依賴，共用的程式只能複製；檔頭的來源路徑是日後回頭比對 suanomics 版本的唯一線索，`src/vendor/` 的檔都照這個寫法。
+原樣搬的 commit 讓 reviewer 能對照搬來的內容與改寫的差異。兩個 repo 沒有 package 依賴，共用的程式只能複製；檔頭的來源路徑是日後回頭比對 suanomics 版本的唯一線索，`src/vendor/` 的檔都照這個寫法。`tools/agents-guideline/` 要與 suanomics 那份逐字相同，不加檔頭，來源寫在 `CONTRIBUTING.md` 的〈文件〉。
 
 ### 不用 `--no-verify` 或任何方式跳過 husky 的 pre-commit 與 commit-msg hook；hook 擋下時修正內容再 commit（CRITICAL）
 
@@ -35,7 +35,7 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 選型比照 suanomics，兩邊一致才能互相搬程式、共用同一套 lint 與 commit 規則。表格見 `AGENTS.md`。
 
-### 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、agent 框架與其他 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
+### 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與其他 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
 
 這些項目是刻意排除的範圍，不是漏做。清單見 [設計依據的〈不做的事〉](../architecture/design-basis.md#不做的事)。
 
@@ -49,9 +49,9 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 候選 prompt 要不要併進 suanomics 由人看 diff 決定；工具自己動到 suanomics 的檔就跳過了這一步。決策見 suanomics 的 [Prompt 研究工具拆成獨立 repo，介面是檔案](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0008-split-prompt-research.md)。
 
-### 禁用語、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 寫死一份；測試用的樣本放 `__fixtures__/`（HIGH）
+### 合規檢查用的禁用語清單、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
 
-這些內容的唯一來源在 suanomics，由它的測試從程式常數產生規格檔；本 repo 另存一份就會與 suanomics 的現行值漂移，候選 prompt 會帶著過期的合規清單。
+這些內容的唯一來源在 suanomics，由它的測試從程式常數產生規格檔；本 repo 另存一份就會與 suanomics 的現行值漂移，候選 prompt 會帶著過期的合規清單。`src/sources/yt-transcript/prompts.ts` 的 consolidator prompt 內建一張「禁用詞→建議替代詞」對照，兩個 distiller 的 prompt 也舉「建議買／賣／持有」為例；它們是教模型怎麼改寫的範例，不是檢查用的清單，照留，但不拿來擴充成第二份清單。
 
 ### 規格檔格式要變時，先改 suanomics 的產生器與它的 `docs/prompt-specs/README.md`〈格式〉，再改 `src/spec/parse-spec.ts`；解析器認不出的結構丟錯，不猜（HIGH）
 
