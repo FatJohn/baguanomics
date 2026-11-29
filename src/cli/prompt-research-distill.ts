@@ -9,6 +9,7 @@ import { getLlmUsage, resolveModel, totalCostUsd } from '../llm.js'
 import { mergeDigests } from '../merger.js'
 import { DEFAULT_SOURCES } from '../sources/default-sources.js'
 import { dispatchSource } from '../sources/index.js'
+import { checkCaptions, formatMissingCaption, formatMissingCaptions, missingCaptions, skipMissingCaptions } from '../sources/yt-transcript/caption-check.js'
 import { loadSpecs, unionForbiddenPhrases } from '../spec/load-specs.js'
 import { enforceLlmRunBudget, estimateTotalCalls } from './lib/llm-run-budget.js'
 import { estimatePromptResearchDistill } from './lib/prompt-research-distill-estimate.js'
@@ -25,6 +26,8 @@ export interface DistillOpts {
   dryRun: boolean
   /** 批次跑前預算閘門的確認旗標 */
   yes: boolean
+  /** 跳過開跑前檢查抓不到字幕的影片，否則有任何一支抓不到就不開跑 */
+  skipNoCaptions: boolean
 }
 
 export function parseSkillAdHoc(arg: string): SourceSpec {
@@ -60,8 +63,11 @@ export function resolveDistillSpecs(opts: DistillOpts): SourceSpec[] {
 }
 
 export async function runDistill(opts: DistillOpts): Promise<string> {
-  const specs = resolveDistillSpecs(opts)
+  const resolved = resolveDistillSpecs(opts)
   const forbiddenPhrases = unionForbiddenPhrases(await loadSpecs(resolve(opts.specs)))
+  const captions = await checkCaptions(resolved)
+  const missing = missingCaptions(captions)
+  const specs = opts.skipNoCaptions ? skipMissingCaptions(resolved, captions) : resolved
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
   const runDir = resolve(opts.out, `${runId}-run`)
   const estimate = estimatePromptResearchDistill(specs)
@@ -72,11 +78,22 @@ export async function runDistill(opts: DistillOpts): Promise<string> {
       model: resolveModel(),
       forbiddenPhrases: forbiddenPhrases.length,
       specs: specs.map(s => ({ slug: s.slug, kind: s.kind, pipeline: s.pipeline })),
+      captions,
+      ...(opts.skipNoCaptions ? { skipped: missing } : {}),
       estimated_calls: estimateTotalCalls(estimate),
       peak: estimate.peak,
     }, null, 2))
+    if (missing.length > 0 && !opts.skipNoCaptions)
+      console.error(formatMissingCaptions(captions))
     return runDir
   }
+
+  if (missing.length > 0 && !opts.skipNoCaptions)
+    throw new Error(formatMissingCaptions(captions))
+  for (const c of missing)
+    console.warn(`[skip] 沒有字幕：${formatMissingCaption(c)}`)
+  if (specs.length === 0)
+    throw new Error('跳過沒字幕的影片後沒有剩下可跑的來源')
 
   enforceLlmRunBudget(estimate, {
     confirmed: opts.yes,
@@ -121,6 +138,7 @@ function parseCli(argv: string[]): DistillOpts {
       'out': { type: 'string', default: 'out' },
       'dry-run': { type: 'boolean', default: false },
       'yes': { type: 'boolean', default: false },
+      'skip-no-captions': { type: 'boolean', default: false },
     },
   })
   if (!values.specs)
@@ -132,6 +150,7 @@ function parseCli(argv: string[]): DistillOpts {
     out: values.out,
     dryRun: values['dry-run'],
     yes: values.yes,
+    skipNoCaptions: values['skip-no-captions'],
     ...(values.url ? { url: values.url } : {}),
     ...(values.playlist ? { playlist: values.playlist } : {}),
     ...(values.skill ? { skill: values.skill } : {}),

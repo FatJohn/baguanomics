@@ -1,3 +1,4 @@
+import type { CaptionCheck } from '../sources/yt-transcript/caption-check.js'
 import type { Digest } from '../types.js'
 import type { DistillOpts } from './prompt-research-distill.js'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
@@ -6,6 +7,9 @@ import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { getLlmUsage } from '../llm.js'
+import { estimateTotalCalls } from './lib/llm-run-budget.js'
+import { estimatePromptResearchDistill } from './lib/prompt-research-distill-estimate.js'
 import { resolveDistillSpecs } from './prompt-research-distill.js'
 
 // 斷言實際被呼叫的那一層（dispatchSource／mergeDigests），不是只斷言 resolveDistillSpecs 的結果；
@@ -13,13 +17,19 @@ import { resolveDistillSpecs } from './prompt-research-distill.js'
 
 const SPECS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../__fixtures__/specs')
 
-const { dispatchSourceMock, mergeDigestsMock } = vi.hoisted(() => ({
+const { dispatchSourceMock, mergeDigestsMock, checkCaptionsMock } = vi.hoisted(() => ({
   dispatchSourceMock: vi.fn(),
   mergeDigestsMock: vi.fn(),
+  checkCaptionsMock: vi.fn(),
 }))
 
 vi.mock('../sources/index.js', () => ({ dispatchSource: dispatchSourceMock }))
 vi.mock('../merger.js', () => ({ mergeDigests: mergeDigestsMock }))
+// 只換掉對 YouTube 發請求的那一層；跳過與錯誤訊息的純函式用真的。
+vi.mock('../sources/yt-transcript/caption-check.js', async importActual => ({
+  ...(await importActual<typeof import('../sources/yt-transcript/caption-check.js')>()),
+  checkCaptions: checkCaptionsMock,
+}))
 
 class FakeProcessExit extends Error {
   constructor(readonly code: number | undefined) {
@@ -40,7 +50,7 @@ function fakeDigest(slug: string): Digest {
 }
 
 function baseOpts(out: string, over: Partial<DistillOpts> = {}): DistillOpts {
-  return { specs: SPECS_DIR, out, dryRun: false, yes: false, ...over }
+  return { specs: SPECS_DIR, out, dryRun: false, yes: false, skipNoCaptions: false, ...over }
 }
 
 const PLAYLIST = 'https://www.youtube.com/@x/streams'
@@ -52,6 +62,7 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     outDir = mkdtempSync(join(tmpdir(), 'prd-cli-test-'))
     dispatchSourceMock.mockReset().mockImplementation(async (spec: { slug: string }) => fakeDigest(spec.slug))
     mergeDigestsMock.mockReset().mockReturnValue({ markdown: '# merged', draft: { sources: [] } })
+    checkCaptionsMock.mockReset().mockResolvedValue([])
     vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
       throw new FakeProcessExit(code)
     }) as never)
@@ -124,6 +135,94 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     const usagePath = join(outDir, runName ?? '', 'llm-usage.json')
     expect(existsSync(usagePath)).toBe(true)
     expect(JSON.parse(readFileSync(usagePath, 'utf8'))).toMatchObject({ totalCostUsd: 0, calls: [] })
+  })
+})
+
+const A = 'https://www.youtube.com/watch?v=aaaaaaaaaaa'
+const B = 'https://youtu.be/bbbbbbbbbbb'
+const C = 'https://www.youtube.com/live/ccccccccccc'
+const TWO_MISSING: CaptionCheck[] = [
+  { slug: 'adhoc-youtube', videoId: 'aaaaaaaaaaa', url: A, hasCaptions: true, language: 'zh-TW' },
+  { slug: 'adhoc-youtube', videoId: 'bbbbbbbbbbb', url: B, hasCaptions: false, reason: 'no_transcript' },
+  { slug: 'adhoc-youtube', videoId: 'ccccccccccc', url: C, hasCaptions: false, reason: 'no_transcript' },
+]
+
+describe('prompt-research-distill：開跑前檢查字幕', () => {
+  let outDir: string
+  let logSpy: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    outDir = mkdtempSync(join(tmpdir(), 'prd-cli-captions-'))
+    dispatchSourceMock.mockReset().mockImplementation(async (spec: { slug: string }) => fakeDigest(spec.slug))
+    mergeDigestsMock.mockReset().mockReturnValue({ markdown: '# merged', draft: { sources: [] } })
+    checkCaptionsMock.mockReset().mockResolvedValue(TWO_MISSING)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(outDir, { recursive: true, force: true })
+  })
+
+  function dryRunOutput(): Record<string, unknown> {
+    return JSON.parse(String(logSpy.mock.calls[0]?.[0])) as Record<string, unknown>
+  }
+
+  it('真跑時有影片沒字幕 → 在 dispatchSource 之前丟錯，訊息列出全部沒字幕的影片', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    const run = runDistill(baseOpts(outDir, { url: [A, B, C] }))
+
+    await expect(run).rejects.toThrow(B)
+    await expect(run).rejects.toThrow(C)
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(getLlmUsage()).toEqual([])
+    expect(readdirSync(outDir)).toEqual([])
+  })
+
+  it('--dry-run 對每支影片列出有沒有字幕與語系，不呼叫 LLM', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await runDistill(baseOpts(outDir, { url: [A, B, C], dryRun: true }))
+
+    expect(checkCaptionsMock).toHaveBeenCalledTimes(1)
+    expect(dryRunOutput().captions).toEqual(TWO_MISSING)
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(getLlmUsage()).toEqual([])
+  })
+
+  it('--skip-no-captions 真跑：只送有字幕的影片，跳過的影片印出來', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await runDistill(baseOpts(outDir, { url: [A, B, C], skipNoCaptions: true }))
+
+    expect(dispatchSourceMock).toHaveBeenCalledTimes(1)
+    expect(dispatchSourceMock.mock.calls[0]?.[0]).toMatchObject({ config: { videoUrls: [A] } })
+    const warned = vi.mocked(console.warn).mock.calls.map(c => String(c[0])).join('\n')
+    expect(warned).toContain(B)
+    expect(warned).toContain(C)
+  })
+
+  it('--skip-no-captions + --dry-run：估算依剩下的集數算，輸出列出跳過的影片', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await runDistill(baseOpts(outDir, { url: [A, B, C], skipNoCaptions: true, dryRun: true }))
+
+    const out = dryRunOutput()
+    expect(out.estimated_calls).toBe(estimateTotalCalls(estimatePromptResearchDistill([
+      { kind: 'yt-transcript', slug: 'adhoc-youtube', displayName: 'YouTube', pipeline: 'deep', config: { videoUrls: [A] } },
+    ])))
+    expect(out.skipped).toEqual([TWO_MISSING[1], TWO_MISSING[2]])
+  })
+
+  it('--skip-no-captions 但全部沒字幕 → 真跑丟錯，不呼叫 dispatchSource', async () => {
+    checkCaptionsMock.mockResolvedValue(TWO_MISSING.slice(1))
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await expect(runDistill(baseOpts(outDir, { url: [B, C], skipNoCaptions: true }))).rejects.toThrow(/沒有剩下可跑的來源/)
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
   })
 })
 

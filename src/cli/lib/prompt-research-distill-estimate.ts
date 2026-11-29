@@ -16,9 +16,12 @@ const HTTP_MULTIPLIER = LLM_SDK_MAX_RETRIES + 1
 /** YtSourceConfigSchema 的 count 預設值（types.ts）。 */
 const DEFAULT_COUNT = 5
 
-/** 指定影片時就是影片數；直播頁來源用 config.count 當開跑前已知的上界（頁面集數可能更少）。 */
+/**
+ * 指定影片或直播頁釘了 videoIds 時就是影片數；
+ * 其餘直播頁來源用 config.count 當開跑前已知的上界（頁面集數可能更少）。
+ */
 function episodeCount(spec: SourceSpec): number {
-  const urls = spec.config.videoUrls
+  const urls = spec.config.videoUrls ?? spec.config.videoIds
   if (Array.isArray(urls))
     return urls.length
   const raw = spec.config.count

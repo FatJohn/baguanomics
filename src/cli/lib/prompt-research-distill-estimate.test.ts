@@ -44,6 +44,11 @@ describe('estimatePromptResearchDistill：公式', () => {
     expect(estimateTotalCalls(e)).toBe(2 * YT_PER_EPISODE + YT_PER_RUN)
   })
 
+  it('直播頁釘了 videoIds（跳過沒字幕的集數後）以釘住的集數算', () => {
+    const spec: SourceSpec = { kind: 'yt-transcript', slug: 'y', displayName: 'y', pipeline: 'deep', config: { playlistUrl: 'https://x/streams', count: 5, videoIds: ['a', 'b'] } }
+    expect(estimateTotalCalls(estimatePromptResearchDistill([spec]))).toBe(2 * YT_PER_EPISODE + YT_PER_RUN)
+  })
+
   it('config 沒帶合法 count 時 fallback 到 YtSourceConfigSchema 的預設值 5', () => {
     const spec: SourceSpec = { kind: 'yt-transcript', slug: 'y', displayName: 'y', pipeline: 'deep', config: { playlistUrl: 'https://x/streams' } }
     expect(estimateTotalCalls(estimatePromptResearchDistill([spec]))).toBe(76)

@@ -137,6 +137,11 @@ describe('ytSourceConfigSchema', () => {
   it('rejects non-URL playlistUrl', () => {
     expect(() => YtSourceConfigSchema.parse({ playlistUrl: 'not-a-url' })).toThrow()
   })
+
+  it('keeps videoIds pinned on a playlist source', () => {
+    const parsed = YtSourceConfigSchema.parse({ playlistUrl: 'https://youtube.com/a', count: 3, videoIds: ['v1', 'v3'] })
+    expect(parsed.videoIds).toEqual(['v1', 'v3'])
+  })
 })
 
 describe('skillSourceConfigSchema', () => {

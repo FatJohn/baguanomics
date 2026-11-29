@@ -89,7 +89,7 @@ async function dispatchYt(spec: SourceSpec, runDir: string, ctx: DistillContext)
   }
   else {
     const html = await fetchStreamsPage(cfg.playlistUrl ?? '')
-    const videos = applySelectionFlags(parseStreamsHtml(html), { count: cfg.count })
+    const videos = applySelectionFlags(parseStreamsHtml(html), { count: cfg.count, ...(cfg.videoIds ? { videoIds: cfg.videoIds } : {}) })
     inputs = await pMap(videos, 3, toTranscriptInput)
   }
   return runDeepPipeline(inputs, spec, runDir, { ...YT_PROMPT_VARS, forbiddenPhrases: ctx.forbiddenPhrases })
