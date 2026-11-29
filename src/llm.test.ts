@@ -1,4 +1,5 @@
 import { NoObjectGeneratedError, NoOutputGeneratedError } from 'ai'
+import { MockLanguageModelV4 } from 'ai/test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { callStructured, computeCostUsd, getLlmUsage, LlmOutputError, resetLlmUsage, resolveModel, totalCostUsd } from './llm.js'
@@ -66,15 +67,35 @@ describe('callStructured', () => {
     expect(getLlmUsage()).toHaveLength(1)
   })
 
-  it('模型沒回任何文字（NoOutputGeneratedError）也轉成 LlmOutputError，usage 照記', async () => {
-    generateTextMock.mockResolvedValue({
-      usage: { inputTokens: 1000, outputTokens: 16000 },
-      get output(): never {
-        throw new NoOutputGeneratedError({ message: 'No output generated.' })
-      },
+  it('模型沒回任何文字（thinking 用光輸出上限）：真的 SDK 只在讀 output 時丟錯，帳本仍多一筆該 stage 的紀錄', async () => {
+    const actual = await vi.importActual<typeof import('ai')>('ai')
+    const model = new MockLanguageModelV4({
+      doGenerate: async () => ({
+        content: [{ type: 'reasoning', text: '…' }],
+        finishReason: { unified: 'length', raw: 'max_tokens' },
+        usage: { inputTokens: { total: 1000, noCache: 1000, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 16000, text: 0, reasoning: 16000 } },
+        warnings: [],
+      }),
     })
+    generateTextMock.mockImplementation((opts: Parameters<typeof actual.generateText>[0]) => actual.generateText({ ...opts, model }))
+    const before = totalCostUsd()
+    const err = await callStructured(params).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(LlmOutputError)
+    expect((err as LlmOutputError).cause).toSatisfy(NoOutputGeneratedError.isInstance)
+    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-haiku-5-5', inputTokens: 1000, outputTokens: 16000, costUsd: expect.any(Number) }])
+    expect(totalCostUsd()).toBeGreaterThan(before)
+  })
+
+  it('noObjectGeneratedError 拿不到 usage 時仍記一筆 0 token 的紀錄，不略過', async () => {
+    generateTextMock.mockRejectedValue(new NoObjectGeneratedError({
+      message: 'bad',
+      text: '',
+      response: { id: 'r', timestamp: new Date(), modelId: 'm' },
+      usage: undefined as never,
+      finishReason: 'stop',
+    }))
     await expect(callStructured(params)).rejects.toBeInstanceOf(LlmOutputError)
-    expect(getLlmUsage()).toHaveLength(1)
+    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-haiku-5-5', inputTokens: 0, outputTokens: 0, costUsd: 0 }])
   })
 
   it('haiku 輸入超過 100K token 時改用 5 倍單價估算', () => {
