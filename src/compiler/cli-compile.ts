@@ -52,6 +52,7 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
       addedLines: c.diff.split('\n').filter(l => l.startsWith('+') && !l.startsWith('+++')).length,
       droppedFrames: c.droppedFrames,
       droppedTerms: c.droppedTerms,
+      unsourcedFrames: c.unsourcedFrames,
     })),
   }
   await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8')

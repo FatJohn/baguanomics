@@ -24,6 +24,14 @@ function withFrameDescription(draft: MergedDraft, description: string): MergedDr
   return clone
 }
 
+function withFrame(draft: MergedDraft, index: number, over: Partial<MergedDraft['frames'][number]['items'][number]['frame']>): MergedDraft {
+  const clone = structuredClone(draft)
+  const item = clone.frames[0]?.items[index]
+  if (item)
+    Object.assign(item.frame, over)
+  return clone
+}
+
 function withVocab(draft: MergedDraft, preferred: string[]): MergedDraft {
   const clone = structuredClone(draft)
   clone.vocabulary = preferred.map((p, i) => ({ id: `v${i}`, sourceSlug: 's', entry: { id: `v${i}`, preferred: p, avoid: [], reason: 'r' } }))
@@ -67,6 +75,11 @@ describe('buildResearchBlock：合規過濾', () => {
     expect(block.droppedFrames).toBe(1)
   })
 
+  it('引述來源含禁用語時整條丟掉', () => {
+    const block = buildResearchBlock(withFrame(baseDraft, 0, { citedSource: '某券商建議買' }), spec())
+    expect(block.droppedFrames).toBe(1)
+  })
+
   it('禁用語清單來自規格檔：同一段文字換一份清單就不丟', () => {
     const draft = withFrameDescription(baseDraft, '遇到升息就建議買')
     expect(buildResearchBlock(draft, spec({ forbiddenPhrases: ['別的詞'] })).droppedFrames).toBe(0)
@@ -83,5 +96,46 @@ describe('buildResearchBlock：合規過濾', () => {
     expect(block.text).toContain('嚴禁固定贅尾：不要把抽象評價詞（值得關注）')
     expect(block.text).toContain('：殖利率曲線。')
     expect(block.droppedTerms).toBe(0)
+  })
+})
+
+describe('buildResearchBlock：框架出處', () => {
+  it('影片出處顯示帶時間參數的網址與起訖時間', () => {
+    const draft = withFrame(baseDraft, 0, { sources: [{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 75, endSec: 3725 }] })
+    const { text } = buildResearchBlock(draft, spec())
+    expect(text).toContain('出處：https://www.youtube.com/watch?v=vidA&t=75s（1:15–1:02:05）')
+  })
+
+  it('多集合併的框架列出每一集的出處', () => {
+    const draft = withFrame(baseDraft, 0, { sources: [
+      { url: 'https://www.youtube.com/watch?v=vidA', startSec: 10, endSec: 20 },
+      { url: 'https://www.youtube.com/watch?v=vidB', startSec: 30, endSec: 40 },
+    ] })
+    const { text } = buildResearchBlock(draft, spec())
+    expect(text).toContain('出處：https://www.youtube.com/watch?v=vidA&t=10s（0:10–0:20）、https://www.youtube.com/watch?v=vidB&t=30s（0:30–0:40）')
+  })
+
+  it('檔案來源的出處是檔案網址，不加時間參數', () => {
+    const { text } = buildResearchBlock(baseDraft, spec())
+    expect(text).toContain('出處：https://raw.githubusercontent.com/o/r/main/SKILL.md\n')
+  })
+
+  it('有引述來源時列出講者引述誰', () => {
+    const { text } = buildResearchBlock(withFrame(baseDraft, 0, { citedSource: '美國勞工統計局' }), spec())
+    expect(text).toContain('數字來源：美國勞工統計局')
+  })
+
+  it('出處不明的框架標記並計數，被合規丟掉的不算', () => {
+    let draft = withFrame(baseDraft, 0, { unsourcedClaim: true, description: '遇到升息就建議買' })
+    draft = withFrame(draft, 1, { unsourcedClaim: true })
+    const block = buildResearchBlock(draft, spec())
+    expect(block.text).toContain('數字來源：出處不明')
+    expect(block.unsourcedFrames).toBe(1)
+  })
+
+  it('沒有引述來源也沒有出處不明時不列數字來源', () => {
+    const block = buildResearchBlock(baseDraft, spec())
+    expect(block.text).not.toContain('數字來源')
+    expect(block.unsourcedFrames).toBe(0)
   })
 })

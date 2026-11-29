@@ -1,5 +1,6 @@
 import type { AnalystFrame, Digest, MergedDraft, SourceSpec } from './types.js'
 import { distance } from 'fastest-levenshtein'
+import { formatFrameSources } from './frame-source.js'
 import { MergedDraftSchema } from './types.js'
 
 // 用 normalized Levenshtein ratio (1 - distance / maxLen)
@@ -100,8 +101,10 @@ export function renderMergedMarkdown(
   const partA = frameGroups.map((g) => {
     const framesBlock = g.frames.map(({ from, frame }) => {
       const questions = frame.questions.map((q, i) => `    ${i + 1}. ${q} (from: ${from})`).join('\n')
+      const cited = frame.unsourcedClaim ? '出處不明' : frame.citedSource
       return `- [from: ${from}] **${frame.name}**
   description: ${frame.description}
+  sources: ${formatFrameSources(frame.sources)}${cited ? `\n  citedSource: ${cited}` : ''}
   questions:
 ${questions}`
     }).join('\n')

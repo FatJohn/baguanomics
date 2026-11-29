@@ -1,6 +1,7 @@
 import type { PromptSpec } from '../spec/parse-spec.js'
 import type { MergedDraft } from '../types.js'
 import type { CollectedFrame } from './collect.js'
+import { formatFrameSources } from '../frame-source.js'
 import { containsForbiddenPhrase, containsTickerDirection } from '../vendor/compliance.js'
 import { collectFramesFromDraft } from './collect.js'
 
@@ -15,6 +16,8 @@ export interface ResearchBlock {
   text: string
   droppedFrames: number
   droppedTerms: number
+  /** 留下的框架中標為出處不明的條數。 */
+  unsourcedFrames: number
 }
 
 function violates(text: string, forbidden: readonly string[]): boolean {
@@ -22,11 +25,15 @@ function violates(text: string, forbidden: readonly string[]): boolean {
 }
 
 function frameText(f: CollectedFrame): string {
-  return [f.name, f.description, f.whenToApply, ...f.questions].join('\n')
+  return [f.name, f.description, f.whenToApply, ...f.questions, f.citedSource ?? ''].join('\n')
 }
 
 function renderFrame(f: CollectedFrame, style: PromptSpec['frameStyle']): string[] {
-  const lines = ['', `### [from: ${f.sourceSlug}] ${f.name}`]
+  const lines = ['', `### [from: ${f.sourceSlug}] ${f.name}`, `出處：${formatFrameSources(f.sources)}`]
+  if (f.unsourcedClaim)
+    lines.push('數字來源：出處不明')
+  else if (f.citedSource)
+    lines.push(`數字來源：${f.citedSource}`)
   if (style === 'decomposer')
     lines.push(`**whenToApply**: ${f.whenToApply}`)
   lines.push(`description: ${f.description}`)
@@ -65,5 +72,10 @@ export function buildResearchBlock(draft: MergedDraft, spec: PromptSpec): Resear
     out.push('', '### 分析框架')
     for (const f of frames) out.push(...renderFrame(f, spec.frameStyle))
   }
-  return { text: out.join('\n'), droppedFrames: allFrames.length - frames.length, droppedTerms: vocab.dropped }
+  return {
+    text: out.join('\n'),
+    droppedFrames: allFrames.length - frames.length,
+    droppedTerms: vocab.dropped,
+    unsourcedFrames: frames.filter(f => f.unsourcedClaim).length,
+  }
 }

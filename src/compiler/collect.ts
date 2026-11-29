@@ -1,4 +1,4 @@
-import type { MergedDraft } from '../types.js'
+import type { FrameSource, MergedDraft } from '../types.js'
 
 export interface CollectedFrame {
   id: string
@@ -7,6 +7,9 @@ export interface CollectedFrame {
   description: string
   whenToApply: string
   questions: string[]
+  sources: FrameSource[]
+  citedSource: string | null
+  unsourcedClaim: boolean
 }
 
 // 路徑 B（2026-06-12）：curation YAML 閘下架、frames 全量直通、
@@ -22,6 +25,9 @@ export function collectFramesFromDraft(draft: MergedDraft): CollectedFrame[] {
         description: item.frame.description,
         whenToApply: item.frame.whenToApply,
         questions: item.frame.questions,
+        sources: item.frame.sources,
+        citedSource: item.frame.citedSource,
+        unsourcedClaim: item.frame.unsourcedClaim,
       })
     }
   }

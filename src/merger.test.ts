@@ -173,3 +173,15 @@ describe('mergeDigests JSON output', () => {
     expect(draft.frames[0]?.items[0]?.frame).toMatchObject({ sources, citedSource: '美國勞工統計局', unsourcedClaim: true })
   })
 })
+
+describe('renderMergedMarkdown：框架出處', () => {
+  it('每條框架列出處，出處不明的另外標記', () => {
+    const a = digest('yt', [
+      { name: 'f1', whenToApply: 'p', sources: [{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 10, endSec: 20 }], unsourcedClaim: true },
+      { name: 'f2', whenToApply: 'zzzzzz', citedSource: '美國勞工統計局' },
+    ])
+    const md = renderMergedMarkdown([a], '2026-04-22T00:00:00Z')
+    expect(md).toContain('  sources: https://www.youtube.com/watch?v=vidA&t=10s（0:10–0:20）\n  citedSource: 出處不明')
+    expect(md).toContain('  sources: https://example.com/yt\n  citedSource: 美國勞工統計局')
+  })
+})

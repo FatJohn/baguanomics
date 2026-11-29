@@ -43,6 +43,16 @@ describe('runCompile', () => {
     expect(summary.candidates[0].addedLines).toBeGreaterThan(0)
   })
 
+  it('summary.json 依候選記出處不明的框架數', async () => {
+    const draftPath = join(runDir, 'merged-analyzer-prompt-draft.json')
+    const draft = JSON.parse(readFileSync(draftPath, 'utf8'))
+    draft.frames[0].items[1].frame.unsourcedClaim = true
+    writeFileSync(draftPath, JSON.stringify(draft), 'utf8')
+    const result = await runCompile({ runDir, specsDir: SPECS_DIR })
+    const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
+    expect(summary.candidates.map((c: { unsourcedFrames: number }) => c.unsourcedFrames)).toEqual([1, 1])
+  })
+
   it('重跑時先清掉 compiled 下的舊檔，不留已不存在的候選', async () => {
     const stale = join(runDir, 'compiled/candidates/old-agent.OLD_PROMPT.txt')
     mkdirSync(dirname(stale), { recursive: true })
