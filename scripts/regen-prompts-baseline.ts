@@ -3,6 +3,7 @@
 import { writeFileSync } from 'node:fs'
 import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { FIXTURE_EPISODES } from '../src/__fixtures__/episode-dates.js'
 import { FIXTURE_FORBIDDEN_PHRASES } from '../src/__fixtures__/forbidden-phrases.js'
 import { YT_PROMPT_VARS } from '../src/pipeline/prompt-vars.js'
 import { buildConsolidatorSystemPrompt, buildLensExtractorSystemPrompt, buildSegmenterSystemPrompt } from '../src/sources/yt-transcript/prompts.js'
@@ -13,7 +14,7 @@ const out: Record<string, string> = { segmenter: buildSegmenterSystemPrompt(vars
 const lenses = ['events', 'cited_sources', 'entities', 'reasoning_chains', 'impacts', 'analyst_frames'] as const
 for (const lens of lenses)
   out[`lens_${lens}`] = buildLensExtractorSystemPrompt(lens, vars)
-out.consolidator = buildConsolidatorSystemPrompt(vars)
+out.consolidator = buildConsolidatorSystemPrompt(vars, FIXTURE_EPISODES)
 writeFileSync(
   resolve(__dirname, '../src/pipeline/__fixtures__/yt-prompts-baseline.json'),
   `${JSON.stringify(out, null, 2)}\n`,

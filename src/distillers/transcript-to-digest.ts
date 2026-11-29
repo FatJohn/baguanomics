@@ -1,19 +1,19 @@
 import type { DeepPipelinePromptVars } from '../pipeline/prompt-vars.js'
 import type { EpisodeL3 } from '../sources/yt-transcript/schemas.js'
 import type { Digest, SourceKind } from '../types.js'
+import { describeEpisodeScope } from '../sources/yt-transcript/prompts.js'
 import { distillToDigest } from './build-digest.js'
 
 /**
  * Builds the system prompt that asks the LLM to extract a Digest JSON from the
- * consolidated md. source-specific 字眼透過 `vars` 注入。yt 帶 `YT_PROMPT_VARS`
- * 時與重構前 byte-for-byte 一致。
+ * consolidated md. source-specific 字眼透過 `vars` 注入，集數與期間依實際輸入的 episodes。
  *
  * 來源標籤從 `digestTitlePrefix` 第一個 token 取出（yt='YT' / podcast='Podcast'）、
  * 與 consolidator 輸出的 markdown title 同步、保持 LLM 看到的字眼一致。
  */
-export function buildTranscriptToDigestPrompt(vars: DeepPipelinePromptVars): string {
+export function buildTranscriptToDigestPrompt(vars: DeepPipelinePromptVars, episodes: readonly Pick<EpisodeL3, 'publishedAt'>[]): string {
   const sourceLabel = vars.digestTitlePrefix.split(' ')[0] ?? vars.sourceKindLabel
-  return `你收到一份來自 ${sourceLabel} KOL ${vars.episodeWord} 7 集的「萬言 Digest」markdown、由 consolidator 產出。
+  return `你收到一份來自 ${sourceLabel} KOL ${vars.episodeWord}、${describeEpisodeScope(episodes)}的「萬言 Digest」markdown、由 consolidator 產出。
 你的任務：把這份 markdown 萃取成嚴格符合 DigestSchema 的 JSON。
 
 抽取原則：
@@ -42,7 +42,7 @@ export interface TranscriptToDigestParams {
 }
 
 export async function distillTranscriptToDigest(params: TranscriptToDigestParams): Promise<Digest> {
-  const systemPrompt = buildTranscriptToDigestPrompt(params.promptVars)
+  const systemPrompt = buildTranscriptToDigestPrompt(params.promptVars, params.episodes)
   const userContent = `sourceSlug: ${params.sourceSlug}\n\n---\n\n${params.consolidatedMarkdown}`
   return distillToDigest('distill', systemPrompt, userContent, {
     sourceSlug: params.sourceSlug,

@@ -1,10 +1,9 @@
 import { describe, expect, it } from 'vitest'
+import { FIXTURE_EPISODES } from '../__fixtures__/episode-dates.js'
 import { TEST_YT_VARS } from '../__fixtures__/forbidden-phrases.js'
 import { buildTranscriptToDigestPrompt, extractVideoIdsFromEpisodes } from './transcript-to-digest.js'
 
-// Pre-refactor baseline — captured BEFORE 把 yt 字眼參數化、用來保 yt path
-// byte-for-byte 不變。同 segmenter / lens / consolidator 紀律。
-const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 7 集的「萬言 Digest」markdown、由 consolidator 產出。
+const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播、發布於 2026-11-21 至 2026-11-27 的 4 集的「萬言 Digest」markdown、由 consolidator 產出。
 你的任務：把這份 markdown 萃取成嚴格符合 DigestSchema 的 JSON。
 
 抽取原則：
@@ -21,19 +20,31 @@ const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 7 集�
 
 describe('buildTranscriptToDigestPrompt', () => {
   it('matches yt baseline byte-for-byte when given TEST_YT_VARS', () => {
-    // Invariance gate：注入 yt vars 後輸出必須與 pre-refactor baseline 完全一致、
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS)).toBe(YT_DISTILLER_PROMPT_BASELINE)
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES)).toBe(YT_DISTILLER_PROMPT_BASELINE)
   })
 
   it('mentions DigestSchema', () => {
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS)).toContain('DigestSchema')
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES)).toContain('DigestSchema')
   })
 })
 
 describe('buildTranscriptToDigestPrompt additional coverage', () => {
   it('keeps digestTitlePrefix-derived word for distiller source label', () => {
     // yt: digestTitlePrefix='YT Analyst Digest' → first word 'YT'
-    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS).split('\n')[0]).toContain('YT')
+    expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES).split('\n')[0]).toContain('YT')
+  })
+})
+
+describe('buildTranscriptToDigestPrompt 依實際輸入描述素材', () => {
+  it('輸入 1 集時寫 1 集', () => {
+    const p = buildTranscriptToDigestPrompt(TEST_YT_VARS, [{ publishedAt: '2026-11-27T12:00:00Z' }])
+    expect(p.split('\n')[0]).toContain('發布於 2026-11-27 的 1 集')
+  })
+
+  it('輸入 4 集時寫 4 集，且不寫死 7 集', () => {
+    const p = buildTranscriptToDigestPrompt(TEST_YT_VARS, FIXTURE_EPISODES)
+    expect(p.split('\n')[0]).toContain('發布於 2026-11-21 至 2026-11-27 的 4 集')
+    expect(p).not.toMatch(/7 ?[天集]/)
   })
 })
 
