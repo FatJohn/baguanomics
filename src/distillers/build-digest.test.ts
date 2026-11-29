@@ -13,8 +13,8 @@ function response(frames: ResponseFrame[]): DigestResponse {
 }
 
 const episodes = [
-  { episodeId: 'vidA', url: 'https://www.youtube.com/watch?v=vidA' },
-  { episodeId: 'vidB', url: 'https://www.youtube.com/watch?v=vidB' },
+  { episodeId: 'vidA', url: 'https://www.youtube.com/watch?v=vidA', durationSec: 0 },
+  { episodeId: 'vidB', url: 'https://www.youtube.com/watch?v=vidB', durationSec: 0 },
 ]
 const ytMeta = { sourceSlug: 'yt', sourceKind: 'yt-transcript' as const, rawSourceRef: { url: 'https://www.youtube.com/watch?v=vidA' }, episodes }
 
@@ -44,8 +44,45 @@ describe('toDigest：框架出處', () => {
     expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 60, endSec: 70 }])
   })
 
-  it('逐字稿框架沒有任何有效出處時丟錯，讓 distill 重試', () => {
+  it('沒有有效出處的框架丟掉，其餘照留', () => {
+    const d = toDigest(response([
+      frame({ name: 'keep', sourceRefs: [{ episodeId: 'vidA', startSec: 1, endSec: 2 }] }),
+      frame({ name: 'drop', sourceRefs: [{ episodeId: 'ghost', startSec: 1, endSec: 2 }] }),
+    ]), ytMeta)
+    expect(d.analystFrames.map(f => f.name)).toEqual(['keep'])
+  })
+
+  it('每條框架都沒有有效出處時丟錯，讓 distill 重試', () => {
     expect(() => toDigest(response([frame({ sourceRefs: [{ episodeId: 'ghost', startSec: 1, endSec: 2 }] })]), ytMeta)).toThrow()
+  })
+
+  it('起訖同一秒的出處照收', () => {
+    const d = toDigest(response([frame({ sourceRefs: [{ episodeId: 'vidA', startSec: 754, endSec: 754 }] })]), ytMeta)
+    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 754, endSec: 754 }])
+  })
+
+  it('episodeId 寫成影片網址時仍對得上該集', () => {
+    const d = toDigest(response([frame({ sourceRefs: [{ episodeId: 'https://youtu.be/vidB', startSec: 1, endSec: 2 }] })]), ytMeta)
+    expect(d.analystFrames[0]?.sources.map(s => s.url)).toEqual(['https://www.youtube.com/watch?v=vidB'])
+  })
+
+  it('起點超過已知片長的出處丟掉，片長未知（0）時不檢查', () => {
+    const meta = { ...ytMeta, episodes: episodes.map(e => e.episodeId === 'vidA' ? { ...e, durationSec: 600 } : e) }
+    const d = toDigest(response([frame({ sourceRefs: [
+      { episodeId: 'vidA', startSec: 700, endSec: 800 },
+      { episodeId: 'vidB', startSec: 9000, endSec: 9100 },
+    ] })]), meta)
+    expect(d.analystFrames[0]?.sources.map(s => s.url)).toEqual(['https://www.youtube.com/watch?v=vidB'])
+  })
+
+  it('citedSource 只有空白時當成沒有引述', () => {
+    const d = toDigest(response([frame({ citedSource: '  ', sourceRefs: [{ episodeId: 'vidA', startSec: 1, endSec: 2 }] })]), ytMeta)
+    expect(d.analystFrames[0]?.citedSource).toBeNull()
+  })
+
+  it('標為出處不明時不留引述來源', () => {
+    const d = toDigest(response([frame({ citedSource: '某報告', unsourcedClaim: true, sourceRefs: [{ episodeId: 'vidA', startSec: 1, endSec: 2 }] })]), ytMeta)
+    expect(d.analystFrames[0]?.citedSource).toBeNull()
   })
 
   it('skill markdown 來源的出處是檔案網址，不帶秒數', () => {

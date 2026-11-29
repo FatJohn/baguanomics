@@ -134,11 +134,12 @@ export const AnalystFrameSchema = z.object({
   whenApplicable: z.string().max(200),
   exampleQuote: z.string().min(1).max(300),
   strength: z.enum(['primary', 'secondary', 'passing']),
+  // 開場一句話就講完的招式起訖都可能是 0；引述來源長度不設限，超長不值得讓整個 lens 重試。
   segmentRef: z.object({
     startSec: z.number().int().nonnegative(),
-    endSec: z.number().int().positive(),
+    endSec: z.number().int().nonnegative(),
   }),
-  citedSource: z.string().max(120).nullable(),
+  citedSource: z.string().nullable(),
 })
 export type AnalystFrame = z.infer<typeof AnalystFrameSchema>
 

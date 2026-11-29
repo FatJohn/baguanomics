@@ -182,6 +182,12 @@ describe('mergedDraftSchema', () => {
     expect(MergedDraftSchema.safeParse(draft).success).toBe(false)
   })
 
+  it('出處的 endSec 小於 startSec 時不收', () => {
+    const frame = { id: 'abcd1234', name: 'f', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://x.test', startSec: 300, endSec: 60 }], citedSource: null, unsourcedClaim: false }
+    const draft = { generatedAt: '2026-04-25T00:00:00Z', sources: [], frames: [{ groupKey: 'k', items: [{ id: 'abcd1234', sourceSlug: 's', frame }] }], vocabulary: [], redFlags: [], rawSourceRefs: [] }
+    expect(MergedDraftSchema.safeParse(draft).success).toBe(false)
+  })
+
   it('出處只給 startSec 沒給 endSec 時不收', () => {
     const frame = { id: 'abcd1234', name: 'f', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://x.test', startSec: 1 }], citedSource: null, unsourcedClaim: false }
     const draft = { generatedAt: '2026-04-25T00:00:00Z', sources: [], frames: [{ groupKey: 'k', items: [{ id: 'abcd1234', sourceSlug: 's', frame }] }], vocabulary: [], redFlags: [], rawSourceRefs: [] }

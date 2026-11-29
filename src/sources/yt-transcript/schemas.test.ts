@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { LENS_RESPONSE_SCHEMAS } from './response-schemas.js'
 import {
   AnalystFrameSchema,
   CitedSourceSchema,
@@ -168,6 +169,15 @@ describe('analystFrameSchema', () => {
       strength: 'primary',
       citedSource: null,
     })).toThrow()
+  })
+  it('開場一句話的招式（segmentRef 0–0）與長的引述來源照收', () => {
+    expect(() => AnalystFrameSchema.parse({ framePattern: 'p', whenApplicable: 'w', exampleQuote: 'q', strength: 'primary', segmentRef: { startSec: 0, endSec: 0 }, citedSource: '長'.repeat(200) })).not.toThrow()
+  })
+  it('lens 回應 schema 要求 segmentRef 與 citedSource', () => {
+    const base = { framePattern: 'p', whenApplicable: 'w', exampleQuote: 'q', strength: 'primary' }
+    expect(LENS_RESPONSE_SCHEMAS.analyst_frames.safeParse({ episodeId: 'e', frames: [{ ...base, segmentRef: { startSec: 1, endSec: 2 }, citedSource: null }] }).success).toBe(true)
+    expect(LENS_RESPONSE_SCHEMAS.analyst_frames.safeParse({ episodeId: 'e', frames: [{ ...base, citedSource: null }] }).success).toBe(false)
+    expect(LENS_RESPONSE_SCHEMAS.analyst_frames.safeParse({ episodeId: 'e', frames: [{ ...base, segmentRef: { startSec: 1, endSec: 2 } }] }).success).toBe(false)
   })
   it('引述來源可為講者點名的機構', () => {
     const f = AnalystFrameSchema.parse({ framePattern: 'p', whenApplicable: 'w', exampleQuote: 'q', strength: 'primary', ...provenance, citedSource: '美國勞工統計局' })

@@ -52,9 +52,11 @@ export type CustomSourceConfig = z.infer<typeof CustomSourceConfigSchema>
 const FrameSourceSchema = z.object({
   url: z.string().min(1),
   startSec: z.number().int().nonnegative().optional(),
-  endSec: z.number().int().positive().optional(),
+  endSec: z.number().int().nonnegative().optional(),
 }).refine(s => (s.startSec === undefined) === (s.endSec === undefined), {
   message: '出處的 startSec 與 endSec 要同時提供或同時省略',
+}).refine(s => s.startSec === undefined || s.endSec === undefined || s.endSec >= s.startSec, {
+  message: '出處的 endSec 不得小於 startSec',
 })
 
 const AnalystFrameSchema = z.object({

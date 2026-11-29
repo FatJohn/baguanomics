@@ -114,6 +114,7 @@ ${buildLensSpecific(lens, vars)}
 ${complianceClause(vars)}`
 }
 
+// 秒數出處不由 consolidator 寫：四位數秒數會被合規掃描當成股號，distill 直接讀 lens 的 segmentRef。
 // 只寫集數不寫期間：playlist 的 publishedAt 是從「N 天前」估的、--url 抓不到 metadata 時是執行當下，寫成日期會給模型錯的期間。
 export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, episodeCount: number): string {
   return `你是總經分析師的研究助理。
@@ -134,7 +135,6 @@ export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, epis
 **適用情境：** <何時套用、具體 setup>
 **邏輯敘事：** <完整推論鏈條、至少 3 個中間步驟、150 字以上>
 **實證觀察：** <這 ${episodeCount} 集中的具體 reference、含 segmentRef>
-**出處：** <這條招式出自哪幾集的哪個時間段，每集一行「episodeId startSec–endSec」，取自 analystFrames 的 episodeId 與 segmentRef；多集合併成一條的招式，每一集都要列>
 **數字來源：** <招式裡的具體數字或「歷史經驗」類說法講者說是引述誰（機構、報告、人名，取自 analystFrames 的 citedSource 或 citedSources）；有這類說法但素材沒講來源就寫「出處不明」；不含這類說法就寫「無」>
 其中「數據解讀型」frames（數據拆解、供需對沖、央行語言學、數據與敘事矛盾辨識）優先收錄、佔比過半為佳。
 
