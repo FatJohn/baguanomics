@@ -1,0 +1,118 @@
+# 設計依據
+
+讀者：維護者、在本 repo 工作的 AI coding agent
+型別：說明
+
+本頁描述 baguanomics 由哪些部分組成、每個部分為什麼長這樣、邊界在哪裡。怎麼跑、參數與輸出檔的清單在 [README](../../README.md)，本頁不重列。
+
+## 目標與讀者
+
+baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分析框架、用詞與紅線，再對照 suanomics 各 agent 的現行 prompt 產出候選 prompt 與 diff。使用者是維護 suanomics prompt 的人，由他手動從命令列執行。
+
+四個設計約束決定了後面的選擇：
+
+| 約束 | 內容 |
+|---|---|
+| 介面是檔案 | 與 suanomics 之間沒有 package 依賴；輸入是 suanomics 產生的規格檔，輸出是本 repo 自己目錄下的候選與 diff |
+| 人決定併入 | 工具只產候選，不改 suanomics；要不要採用由人看 diff 決定 |
+| 合規 | 投信投顧法禁用語來自規格檔；沒有禁用語清單時 distill 拒絕執行，帶禁用語的框架與術語不進候選 |
+| 花費 | 開跑前估算呼叫數與尖峰並行，執行中累計花費達上限就停 |
+
+拆成獨立 repo 的理由見 suanomics 的 [Prompt 研究工具拆成獨立 repo，介面是檔案](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0008-split-prompt-research.md)。
+
+## 系統形狀
+
+系統是兩支依序執行的 CLI，沒有 server、排程與資料庫；兩支之間靠 run 目錄裡的檔案銜接。
+
+```mermaid
+flowchart LR
+  SRC["素材<br/>YouTube 逐字稿、skill markdown、本機文字檔"] --> D["pnpm distill"]
+  SPEC["suanomics 規格檔<br/>docs/prompt-specs/agents/*.md"] -->|禁用語| D
+  D -->|AI SDK| LLM["LLM provider"]
+  D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
+  RUN --> C["pnpm compile"]
+  SPEC -->|現行 prompt、frame-style、禁用語、贅詞| C
+  C --> OUT["compiled/<br/>candidates、diffs、summary.json"]
+  OUT --> H["人看 diff，決定是否併入 suanomics"]
+```
+
+| 部分 | 職責 | 位置 |
+|---|---|---|
+| distill CLI | 解析來源參數、讀規格檔的禁用語、估算並把關花費、逐一蒸餾來源、合併、寫 run 目錄 | `src/cli/prompt-research-distill.ts` |
+| 來源 | 依來源類型取得素材並分派到對應的蒸餾路徑 | `src/sources/` |
+| deep pipeline | 逐字稿的四段處理，見〈蒸餾流程〉 | `src/pipeline/`、`src/sources/yt-transcript/` |
+| distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上，不讓 LLM 產生 | `src/distillers/` |
+| merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
+| 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
+| compile CLI | 規格檔乘上 draft，產出每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
+| LLM 呼叫層 | 唯一的 LLM 入口、記帳與花費上限 | `src/llm.ts` |
+| 搬來的程式 | 從 suanomics 複製的合規 helper 與批次門檻，檔頭註解記來源路徑 | `src/vendor/` |
+
+## 與 suanomics 的邊界
+
+兩個 repo 只靠規格檔相接，方向是單向的：baguanomics 讀 suanomics 的檔，不寫回去。
+
+| 方向 | 內容 |
+|---|---|
+| 讀 | `--specs` 指向 suanomics 的 `docs/prompt-specs/agents/`，每個 agent 一份規格檔；讀哪四樣見 [README 的〈輸入：目標 prompt 規格檔〉](../../README.md#輸入目標-prompt-規格檔) |
+| 寫 | 只寫 `--out`（預設 `out/`，不進 git）底下的 run 目錄 |
+| 程式 | 沒有 package 依賴；需要共用的程式複製到 `src/vendor/` |
+
+規格檔的格式由 suanomics 決定，寫在它的 [目標 prompt 規格的〈格式〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#格式)。解析器只認那份文件列的結構，認不出就丟錯：缺 `- agent:`、`- frame-style:`、`## 現行 prompt` 段，或 prompt 的 fence 不合規定，都會讓執行失敗，不會帶著殘缺的規格繼續跑。
+
+合規檢查用的禁用語清單、抽象評價贅詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。consolidator 與兩個 distiller 的 prompt 文字裡寫了幾個禁用詞當改寫範例（consolidator 另有一張「禁用詞→建議替代詞」對照），那是給模型的示範，掃描與過濾只用規格檔的清單。
+
+## 蒸餾流程
+
+來源分兩條路徑，由 `SourceSpec` 的 `pipeline` 欄位決定。
+
+| 路徑 | 來源類型 | 流程 |
+|---|---|---|
+| deep | `yt-transcript` | 每集先過 segmenter 與 6 個 lens，全部集數交給 consolidator 寫成一份彙整稿，再 distill 成 digest |
+| light | `skill-markdown`、`custom-text` | 素材全文直接 distill 成 digest |
+
+deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯誤與 429 另由 AI SDK 重試：
+
+| 段 | 做什麼 | 重試上限 | 並行 |
+|---|---|---|---|
+| segmenter | 把逐字稿分段標主題；`filterTranscript` 依結果去掉笑話、廣告、閒聊段落再往下送，省 token | `SEGMENTER_MAX_ATTEMPTS` | 同時處理的集數上限 `EPISODE_CONCURRENCY` |
+| lens | 6 個 lens 各抽一類內容：事件、引用來源、實體、推理鏈、影響、分析框架；條數超過 `LENS_ITEM_LIMITS` 的部分截掉並記 `lens.truncated` | `LENS_MAX_ATTEMPTS` | 每集同時的 lens 數上限 `LENS_CONCURRENCY` |
+| consolidator | 把各集的 lens 結果寫成一份跨集彙整稿，並做合規掃描 | `CONSOLIDATOR_MAX_ATTEMPTS` | 每個來源一次 |
+| distill | 從彙整稿取出 digest | `DISTILL_MAX_ATTEMPTS` | 每個來源一次 |
+
+多個來源之間依序跑；尖峰並行是 `EPISODE_CONCURRENCY` 乘 `LENS_CONCURRENCY`。segmenter、lens、consolidator 三段的完成、重試與截斷事件寫進 run 目錄的 `run-log.jsonl`；distill 段不寫事件。
+
+## 合規
+
+禁用語的檢查分三處，各擋不同的東西：
+
+| 位置 | 做法 |
+|---|---|
+| distill 開頭 | 各規格檔的禁用語取聯集；聯集為空就丟錯，不在沒有合規清單的情況下跑 |
+| consolidator | 彙整稿命中禁用語或「個股加方向詞」組合時，下一次嘗試只要求改寫命中的句子，不整份重寫；重試用完仍命中就失敗 |
+| compile | 帶禁用語或個股方向組合的框架與術語整條丟掉，丟掉的數量記在 `summary.json`；規格檔列為抽象評價贅詞的詞不當術語推薦 |
+
+lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘述是 consolidator 的工作。紅線（redFlags）本身是「不得這樣寫」的規則，會引用禁用語，所以 compile 不過濾它。
+
+## LLM 呼叫層
+
+所有 LLM 呼叫都經 `src/llm.ts` 的 `callStructured`：AI SDK 的 `generateText` 加 `Output.object`。工具不綁定特定 provider：接哪一家、有哪些 model 可選只寫在這個檔，換 provider 不動呼叫端。選這一層的理由比照 suanomics 的 [LLM 呼叫層用 Vercel AI SDK、不用 agent 框架](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0004-ai-sdk-no-agent-framework.md)。
+
+花費控制有兩道，數字與環境變數見 [README 的〈花費控制〉](../../README.md#花費控制)：
+
+| 道 | 時機 | 位置 |
+|---|---|---|
+| 開跑前的估算閘 | distill 開頭，依來源與各段重試上限估最壞呼叫數與尖峰並行，超過門檻要 `--yes` | `src/cli/lib/prompt-research-distill-estimate.ts`、`src/cli/lib/llm-run-budget.ts` |
+| 執行中的花費上限 | 每次呼叫送出前比對 process 內帳本的累計花費 | `src/llm.ts` |
+
+帳本只存在單次執行的 process 內，結束時寫成 run 目錄的 `llm-usage.json`；跨次執行的累計量沒有機制會擋。model 只能選 `MODEL_PRICING` 有價格的，沒有價格就無法記帳，`resolveModel` 會丟錯。
+
+## 不做的事
+
+下列項目是刻意排除的範圍，實作碰到時先開 issue 或問維護者：
+
+- 寫入 suanomics 的任何檔案，或自動把候選 prompt 併進 suanomics。
+- 以 package 依賴的方式引用 suanomics 的程式。
+- 對 frame-style 為 `none` 的 agent 產候選。
+- agent 框架，以及繞過 `ai` 套件直接使用某一家的 LLM SDK。
+- podcast-rss 來源：語音轉文字的選型在 GitHub issue〈podcast-rss 語音轉文字選型〉決定之前不接回。

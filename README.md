@@ -8,8 +8,8 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 ## 快速開始
 
 1. 安裝依賴：`pnpm install --frozen-lockfile`（Node 26、pnpm 版本見 `package.json` 的 `packageManager`）。
-2. 複製 `.env.example` 為 `.env`，填入 `ANTHROPIC_API_KEY`。
-3. 先看估算不花錢：`pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url <YouTube 影片網址> --dry-run`。
+2. 複製 `.env.example` 為 `.env`，填入 LLM 的 API key。
+3. 先看估算不花錢：`pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url '<YouTube 影片網址>' --dry-run`。
 4. 真跑蒸餾：拿掉 `--dry-run`，完成後最後一行印出 run 目錄。
 5. 編譯候選：`pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents`。
 
@@ -40,9 +40,9 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 
 - 開跑前估算最壞呼叫數與尖峰並行，超過 500 次或尖峰超過 10 時要加 `--yes` 才跑。
 - 每次 LLM 呼叫記帳，累計達 `BAGUANOMICS_MAX_USD`（預設 1 美元）就在下一次呼叫前停下。檢查發生在送出前，已在並行中的呼叫（最多 9 個）仍會完成並計入，總額可能超過上限。
-- Haiku 單次輸入超過 100K token 時，帳本以 5 倍單價記，寧可高估。
+- 單價表標了長輸入加價的模型，單次輸入超過門檻時帳本整筆以加價後的單價記，寧可高估。
 - run 目錄的 `llm-usage.json` 記每次呼叫的 stage、token 與花費，失敗的 run 也會寫。
-- 模型預設 `claude-haiku-5-5`，可用 `BAGUANOMICS_MODEL` 改成 `claude-sonnet-5-5`。
+- 模型用 `BAGUANOMICS_MODEL` 指定，只能選 `src/llm.ts` 的 `MODEL_PRICING` 有單價的；不指定時用該檔的 `DEFAULT_MODEL`。
 
 ## 輸出
 
@@ -51,6 +51,8 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 | `per-source/<slug>.json` | 每個來源的 digest |
 | `<slug>-consolidated.md` | YouTube 來源的跨集彙整 |
 | `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞與紅線 |
+| `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
+| `run-log.jsonl` | YouTube 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
 | `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段 |
 | `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
 | `compiled/summary.json` | 跳過的 agent、每份候選的新增行數與被濾掉的框架數 |
@@ -65,6 +67,16 @@ pnpm knip        # 未使用的檔案、export 與依賴
 ```
 
 改 `src/sources/yt-transcript/prompts.ts` 後跑 `pnpm exec tsx scripts/regen-prompts-baseline.ts`，fixture 的 diff 與 prompt 改動放同一個 commit。
+
+## 文件
+
+| 情境 | 檔案 |
+|---|---|
+| 從安裝到拿到 diff 的完整步驟、其他參數、結束碼 | [使用指南](docs/usage.md) |
+| 系統由哪些部分組成、與 suanomics 的邊界、不做什麼 | [設計依據](docs/architecture/design-basis.md) |
+| 分支、commit、PR 流程與文件檢查 | [CONTRIBUTING.md](CONTRIBUTING.md) |
+| 程式碼規則與理由 | [程式碼規則](docs/rules/coding.md) |
+| AI coding agent 的入口 | [AGENTS.md](AGENTS.md) |
 
 ## 授權
 

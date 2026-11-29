@@ -1,0 +1,101 @@
+# 使用指南
+
+讀者：要用 baguanomics 產候選 prompt 的 suanomics 維護者
+型別：接入指南
+
+從安裝到拿到候選 prompt 的 diff 共六步，前三步不花錢。來源參數、花費控制與輸出檔的完整清單在 [README](../README.md)；各段在做什麼見 [設計依據](architecture/design-basis.md)。
+
+## 前置條件
+
+- Node 26 與 pnpm（版本見 `package.json` 的 `packageManager`）。
+- 本機有 suanomics 的 clone，下面以 `<suanomics>` 代表它的路徑；要用的是它的 `docs/prompt-specs/agents` 目錄。
+- 一把 LLM 的 API key，變數名稱列在 `.env.example`。
+- 素材四選一：有字幕的 YouTube 影片網址、YouTube 頻道的直播頁網址、GitHub 上的 skill markdown、本機文字檔。
+
+## 步驟
+
+1. 安裝依賴。
+
+   ```bash
+   pnpm install --frozen-lockfile
+   ```
+
+2. 建立 `.env` 並填入 API key。
+
+   ```bash
+   cp .env.example .env
+   ```
+
+3. 用 `--dry-run` 看估算。這一步不呼叫 LLM，只印出會跑哪些來源、最壞情況的呼叫數與尖峰並行。
+
+   ```bash
+   pnpm distill --specs <suanomics>/docs/prompt-specs/agents \
+     --url 'https://www.youtube.com/watch?v=<影片 id>' --dry-run
+   ```
+
+   網址要加引號，否則 zsh 會把 `?` 當成萬用字元而報 `no matches found`。輸出是一段 JSON，`estimated_calls` 是呼叫數上限，`peak` 是尖峰並行：
+
+   ```json
+   {
+     "model": "<使用的 model>",
+     "forbiddenPhrases": 45,
+     "specs": [{ "slug": "adhoc-youtube", "kind": "yt-transcript", "pipeline": "deep" }],
+     "estimated_calls": 20,
+     "peak": 3
+   }
+   ```
+
+4. 拿掉 `--dry-run` 真跑。stderr 的最後印出呼叫次數與花費，stdout 的最後一行是 run 目錄的路徑。
+
+   ```bash
+   pnpm distill --specs <suanomics>/docs/prompt-specs/agents \
+     --url 'https://www.youtube.com/watch?v=<影片 id>'
+   ```
+
+5. 用上一步印出的 run 目錄編譯候選。這一步不呼叫 LLM，可以重複跑。
+
+   ```bash
+   pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
+   ```
+
+6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條，再逐份看 `<run 目錄>/compiled/diffs/` 的 diff。
+
+   ```bash
+   cat <run 目錄>/compiled/summary.json
+   ls <run 目錄>/compiled/diffs/
+   ```
+
+## 換成其他來源
+
+把第 3、4 步的 `--url …` 換成下表任一列，其餘步驟相同。
+
+| 來源 | 參數 |
+|---|---|
+| 多支 YouTube 影片 | 重複給 `--url '<網址>'` |
+| 頻道直播頁的前幾集 | `--playlist '<直播頁網址>' --count <集數>` |
+| GitHub 上的 skill markdown | `--skill <owner>/<repo>:<檔案路徑>` |
+| 本機文字檔 | `--file <路徑>` |
+
+## 其他參數
+
+| 參數 | 作用 |
+|---|---|
+| `--out <目錄>` | run 目錄建在哪裡，預設 `out` |
+| `--kind <類型>` | 只跑某一類來源：`yt-transcript`、`skill-markdown`、`custom-text` |
+| `--yes` | 估算超過 500 次呼叫或尖峰並行超過 10 時仍然執行 |
+
+## 結束碼與常見狀況
+
+| 狀況 | 表現 | 處理 |
+|---|---|---|
+| 估算超過門檻又沒加 `--yes` | distill 印出逐項估算後以 3 結束，沒有呼叫 LLM | 少給幾個 `--url` 或調低 `--count`；確定要跑才加 `--yes` |
+| 累計花費達 `BAGUANOMICS_MAX_USD` | 下一次呼叫前丟錯，以 1 結束；`llm-usage.json` 仍會寫出 | 看 `llm-usage.json` 哪一段花得多，再決定縮小素材或調高上限 |
+| 影片沒有字幕 | 抓逐字稿時丟錯，以 1 結束，沒有呼叫 LLM | 換一支有字幕的影片 |
+| `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model | 改用列出的 model |
+| 規格檔格式不符 | 丟錯並指出哪個檔缺哪個段落 | 在 suanomics 重產規格檔 |
+| compile 缺 `--run` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |
+| 彙整稿三次都命中禁用語 | distill 以 1 結束；`run-log.jsonl` 的 `retry` 事件記每次命中的原因 | 重跑一次，或換素材 |
+
+## 下一步
+
+候選 prompt 是把整段「研究素材補充」接在現行 prompt 後面，不適合整份採用。逐條挑出要用的框架與用詞後，手動改 suanomics 的 prompt 常數，再照 suanomics 的 [目標 prompt 規格的〈一致性怎麼維持〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#一致性怎麼維持) 重產規格檔。
