@@ -1,13 +1,13 @@
 # AGENTS.md
 
-讀者：在本 repo 工作的 AI coding agent（Claude Code 經 `CLAUDE.md` 匯入本檔）
+讀者：在本 repo 工作的 AI coding agent
 型別：規則
 
 本檔每個 session 全文載入，只放判斷規則適用性所需的一行標題、鎖定的選型與指令；規則的理由在 [程式碼規則](docs/rules/coding.md)。人類貢獻者的流程在 [CONTRIBUTING.md](CONTRIBUTING.md)。
 
 ## 專案是什麼
 
-baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、skill markdown、本機文字檔）蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。系統是兩支手動執行的 CLI（`pnpm distill`、`pnpm compile`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔、只寫自己的輸出目錄；候選要不要併進 suanomics 由人看 diff 決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [README](README.md)。
+baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、skill markdown、本機文字檔）蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。系統是兩支手動執行的 CLI（`pnpm distill`、`pnpm compile`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔、只寫自己的輸出目錄；候選要不要併進 suanomics 由人看 diff 決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [使用指南](docs/usage.md)。
 
 ## 指令
 
@@ -19,7 +19,7 @@ pnpm test         # vitest，不呼叫真的 LLM
 pnpm knip         # 未使用的檔案、export 與依賴
 
 # 不花錢：只印估算的呼叫數與尖峰並行
-pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url <YouTube 影片網址> --dry-run
+pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url '<YouTube 影片網址>' --dry-run
 # 不呼叫 LLM：從既有 run 目錄產候選與 diff
 pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
 ```
@@ -36,8 +36,7 @@ pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
 | Node | 26（`.nvmrc`、`engines`） |
 | Package manager | pnpm，版本由 `package.json` 的 `packageManager` 鎖定；不用 npm、yarn、bun |
 | 專案結構 | 單一 package，不是 workspace |
-| LLM 呼叫層 | Vercel AI SDK（`ai`、`@ai-sdk/anthropic`），不用 agent 框架 |
-| LLM provider | Anthropic |
+| LLM 呼叫層 | Vercel AI SDK（`ai` 加 provider 套件），不用 agent 框架；不綁定特定 provider，接哪一家只寫在 `src/llm.ts` |
 | Schema 驗證 | Zod |
 | YouTube 字幕 | `youtube-transcript-plus` |
 | 測試 | vitest |
@@ -77,7 +76,7 @@ ESLint、tsc、vitest 與文件檢查只在手動執行時生效；husky 的兩�
 - 從 suanomics 或其他 repo 搬檔時，第一個 commit 原樣搬並標 `[STRUCTURAL]`，改寫放在之後的 commit；搬進 `src/` 的檔在檔頭註解寫出來源路徑（HIGH）
 - 不用 `--no-verify` 或任何方式跳過 husky 的 pre-commit 與 commit-msg hook；hook 擋下時修正內容再 commit（CRITICAL）
 - 不更換 `AGENTS.md`〈Tech Stack〉表裡的選型，也不引入表外的同類替代品；要換先開 issue（HIGH）
-- 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與其他 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
+- 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
 - agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
 **與 suanomics 的邊界**
 - 程式只寫 `--out` 指定的輸出目錄與 distill 的 run 目錄，不寫入 `--specs` 指向的目錄或 suanomics 的任何檔案（CRITICAL）
@@ -86,7 +85,7 @@ ESLint、tsc、vitest 與文件檢查只在手動執行時生效；husky 的兩�
 **LLM 與花費**
 - 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured`，不在別處直接呼叫 `ai` 套件的 `generateText`（HIGH）
 - 新增 LLM 呼叫路徑（新 stage、新來源類型、多一層重試或並行）時，同步更新 `src/cli/lib/prompt-research-distill-estimate.ts`，讓 `--dry-run` 的呼叫數與尖峰並行涵蓋它（HIGH）
-- 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成 Sonnet 都要維護者當次同意（HIGH）
+- 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
 - 新增 `src/sources/default-sources.ts` 的預設來源或新的來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
 **依賴與設定**
 - 新增 dependency 前確認授權與 Apache-2.0 相容（例如 AGPL 不相容）（MEDIUM）
@@ -104,7 +103,8 @@ ESLint、tsc、vitest 與文件檢查只在手動執行時生效；husky 的兩�
 | 情境 | 檔案 |
 |---|---|
 | 系統長什麼樣、為什麼這樣設計、不做什麼 | [設計依據](docs/architecture/design-basis.md) |
-| 怎麼跑、來源參數、花費控制、輸出檔 | [README](README.md) |
+| 從安裝到拿到 diff 的完整步驟、結束碼 | [使用指南](docs/usage.md) |
+| 來源參數、花費控制、輸出檔的清單 | [README](README.md) |
 | 規則的理由 | [程式碼規則](docs/rules/coding.md) |
 | 分支、commit、PR 流程與文件檢查 | [CONTRIBUTING.md](CONTRIBUTING.md) |
 | 規格檔的格式與產生方式 | suanomics 的 [目標 prompt 規格](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md) |

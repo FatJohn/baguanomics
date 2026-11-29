@@ -35,7 +35,7 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 選型比照 suanomics，兩邊一致才能互相搬程式、共用同一套 lint 與 commit 規則。表格見 `AGENTS.md`。
 
-### 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與其他 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
+### 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
 
 這些項目是刻意排除的範圍，不是漏做。清單見 [設計依據的〈不做的事〉](../architecture/design-basis.md#不做的事)。
 
@@ -67,9 +67,9 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 開跑前的閘門只看估算值；估算漏掉的呼叫不會觸發 500 次與尖峰 10 的門檻。重試上限與並行數從各 stage export 的常數取，不在估算裡另寫數字。
 
-### 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成 Sonnet 都要維護者當次同意（HIGH）
+### 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
 
-`--yes` 與花費上限是給人用的確認，agent 自己加上或調高就失去意義；Sonnet 的單價是 Haiku 的 20 倍（`src/llm.ts` 的 `MODEL_PRICING`）。
+`--yes` 與花費上限是給人用的確認，agent 自己加上或調高就失去意義；`src/llm.ts` 的 `MODEL_PRICING` 裡不同 model 的單價差到 20 倍。
 
 ### 新增 `src/sources/default-sources.ts` 的預設來源或新的來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
 

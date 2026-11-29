@@ -28,7 +28,7 @@ baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分�
 flowchart LR
   SRC["素材<br/>YouTube 逐字稿、skill markdown、本機文字檔"] --> D["pnpm distill"]
   SPEC["suanomics 規格檔<br/>docs/prompt-specs/agents/*.md"] -->|禁用語| D
-  D -->|AI SDK| LLM["Anthropic"]
+  D -->|AI SDK| LLM["LLM provider"]
   D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
   RUN --> C["pnpm compile"]
   SPEC -->|現行 prompt、frame-style、禁用語、贅詞| C
@@ -96,7 +96,7 @@ lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘�
 
 ## LLM 呼叫層
 
-所有 LLM 呼叫都經 `src/llm.ts` 的 `callStructured`：AI SDK 的 `generateText` 加 `Output.object`，provider 是 Anthropic。選這一層的理由比照 suanomics 的 [LLM 呼叫層用 Vercel AI SDK、不用 agent 框架](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0004-ai-sdk-no-agent-framework.md)。
+所有 LLM 呼叫都經 `src/llm.ts` 的 `callStructured`：AI SDK 的 `generateText` 加 `Output.object`。工具不綁定特定 provider：接哪一家、有哪些 model 可選只寫在這個檔，換 provider 不動呼叫端。選這一層的理由比照 suanomics 的 [LLM 呼叫層用 Vercel AI SDK、不用 agent 框架](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0004-ai-sdk-no-agent-framework.md)。
 
 花費控制有兩道，數字與環境變數見 [README 的〈花費控制〉](../../README.md#花費控制)：
 
@@ -114,5 +114,5 @@ lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘�
 - 寫入 suanomics 的任何檔案，或自動把候選 prompt 併進 suanomics。
 - 以 package 依賴的方式引用 suanomics 的程式。
 - 對 frame-style 為 `none` 的 agent 產候選。
-- agent 框架，以及 `ai` 套件以外的 LLM SDK。
+- agent 框架，以及繞過 `ai` 套件直接使用某一家的 LLM SDK。
 - podcast-rss 來源：語音轉文字的選型在 GitHub issue〈podcast-rss 語音轉文字選型〉決定之前不接回。

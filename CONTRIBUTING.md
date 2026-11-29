@@ -49,7 +49,7 @@ pnpm test
 pnpm knip
 ```
 
-測試不呼叫真的 LLM，也不需要 `ANTHROPIC_API_KEY`。要花錢的只有不帶 `--dry-run` 的 `pnpm distill`，規則見 [程式碼規則的〈LLM 與花費〉](docs/rules/coding.md#llm-與花費)。
+測試不呼叫真的 LLM，也不需要 API key。要花錢的只有不帶 `--dry-run` 的 `pnpm distill`，規則見 [程式碼規則的〈LLM 與花費〉](docs/rules/coding.md#llm-與花費)。
 
 改 `src/sources/yt-transcript/prompts.ts` 後 `pnpm test` 會因 baseline fixture 不符而失敗；確認是刻意的改動後重產 fixture，fixture 的 diff 與 prompt 改動放同一個 commit：
 
