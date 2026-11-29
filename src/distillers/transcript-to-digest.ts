@@ -21,6 +21,9 @@ export function buildTranscriptToDigestPrompt(vars: DeepPipelinePromptVars, epis
    - description 從「邏輯敘事」段落節錄（≤ 200 字）
    - whenToApply 從「適用情境」節錄
    - questions：從 frame 的內容改寫成 3-5 條具體可執行 questions（針對單則新聞事件）
+   - sourceRefs：從「**出處：**」逐行抽出 { episodeId, startSec, endSec }，多集合併的 frame 每一集都要列
+   - citedSource：「**數字來源：**」寫的引述對象；寫「出處不明」或「無」時填 null
+   - unsourcedClaim：「**數字來源：**」寫「出處不明」時填 true，否則 false
 2. vocabulary：從 digest 全文抽出中性分析詞 vs KOL 口語對照、最多 10 組
 3. compliance.redFlags：digest Section 6 的合規重點
 4. 回應嚴格 DigestSchema JSON。
@@ -47,5 +50,6 @@ export async function distillTranscriptToDigest(params: TranscriptToDigestParams
     sourceSlug: params.sourceSlug,
     sourceKind: params.sourceKind,
     rawSourceRef: { url: params.episodes[0]?.url },
+    episodes: params.episodes.map(ep => ({ episodeId: ep.episodeId, url: ep.url })),
   })
 }

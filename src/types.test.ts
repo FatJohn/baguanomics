@@ -13,6 +13,9 @@ describe('digestSchema', () => {
         description: 'Walks through 5 phases of scoping.',
         whenToApply: '新聞提到央行政策改變時',
         questions: ['Q1', 'Q2', 'Q3'],
+        sources: [{ url: 'https://example.com' }],
+        citedSource: null,
+        unsourcedClaim: false,
       }],
       rawSourceRef: { url: 'https://example.com' },
     }
@@ -37,7 +40,7 @@ describe('digestSchema', () => {
       sourceSlug: 'x',
       sourceKind: 'skill-markdown',
       generatedAt: 'not-iso',
-      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'] }],
+      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
       rawSourceRef: { url: 'https://x.com' },
     }
     expect(() => DigestSchema.parse(input)).toThrow()
@@ -48,7 +51,7 @@ describe('digestSchema', () => {
       sourceSlug: 'yt-kol',
       sourceKind: 'yt-transcript',
       generatedAt: '2026-04-22T10:00:00Z',
-      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'] }],
+      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
       analysisChecks: [{ name: 'ratio-check', purpose: 'sanity', inputsNeeded: ['P/E'] }],
       vocabulary: [{ id: 'e5f6a7b8', preferred: '配置比重提升', avoid: ['增持'], reason: '投信投顧法' }],
       compliance: { redFlags: [{ id: 'c9d0e1f2', rule: 'no tickers' }], suggestedDisclaimer: 'not advice' },
@@ -65,7 +68,7 @@ describe('digestSchema', () => {
       sourceSlug: 'x',
       sourceKind: 'skill-markdown',
       generatedAt: '2026-04-22T10:00:00Z',
-      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'] }],
+      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
       rawSourceRef: { url: 'not-a-url' },
     }
     expect(() => DigestSchema.parse(input)).toThrow()
@@ -76,7 +79,7 @@ describe('digestSchema', () => {
       sourceSlug: 'x',
       sourceKind: 'skill-markdown',
       generatedAt: '2026-04-22T10:00:00Z',
-      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'] }],
+      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
       rawSourceRef: { url: null, localPath: null, commitSha: null },
     }
     const parsed = DigestSchema.parse(input)
@@ -90,7 +93,7 @@ describe('digestSchema', () => {
       sourceSlug: 'x',
       sourceKind: 'skill-markdown',
       generatedAt: '2026-04-22T10:00:00Z',
-      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'] }],
+      analystFrames: [{ id: 'a1b2c3d4', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
       compliance: { redFlags: [], suggestedDisclaimer: null },
       rawSourceRef: { url: 'https://x.com' },
     }
@@ -164,13 +167,25 @@ describe('mergedDraftSchema', () => {
       sources: [{ slug: 's1', kind: 'skill-markdown', displayName: 'S1', pipeline: 'light', config: {} }],
       frames: [{
         groupKey: '央行政策改變時',
-        items: [{ id: 'abcd1234', sourceSlug: 's1', frame: { id: 'abcd1234', name: 'f', description: 'd', whenToApply: 'w', questions: ['q'] } }],
+        items: [{ id: 'abcd1234', sourceSlug: 's1', frame: { id: 'abcd1234', name: 'f', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false } }],
       }],
       vocabulary: [{ id: 'beef0001', sourceSlug: 's1', entry: { id: 'beef0001', preferred: 'p', avoid: ['a'], reason: 'r' } }],
       redFlags: [{ id: 'face0001', sourceSlug: 's1', entry: { id: 'face0001', rule: 'r' } }],
       rawSourceRefs: [{ sourceSlug: 's1', ref: { url: 'http://example.com' } }],
     }
     expect(MergedDraftSchema.safeParse(valid).success).toBe(true)
+  })
+
+  it('框架沒有出處時不收', () => {
+    const frame = { id: 'abcd1234', name: 'f', description: 'd', whenToApply: 'w', questions: ['q'], sources: [], citedSource: null, unsourcedClaim: false }
+    const draft = { generatedAt: '2026-04-25T00:00:00Z', sources: [], frames: [{ groupKey: 'k', items: [{ id: 'abcd1234', sourceSlug: 's', frame }] }], vocabulary: [], redFlags: [], rawSourceRefs: [] }
+    expect(MergedDraftSchema.safeParse(draft).success).toBe(false)
+  })
+
+  it('出處只給 startSec 沒給 endSec 時不收', () => {
+    const frame = { id: 'abcd1234', name: 'f', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://x.test', startSec: 1 }], citedSource: null, unsourcedClaim: false }
+    const draft = { generatedAt: '2026-04-25T00:00:00Z', sources: [], frames: [{ groupKey: 'k', items: [{ id: 'abcd1234', sourceSlug: 's', frame }] }], vocabulary: [], redFlags: [], rawSourceRefs: [] }
+    expect(MergedDraftSchema.safeParse(draft).success).toBe(false)
   })
 
   it('should reject when frames items missing id', () => {
@@ -192,6 +207,9 @@ describe('digestSchema (id fields)', () => {
     description: 'd',
     whenToApply: 'w',
     questions: ['q1'],
+    sources: [{ url: 'https://example.com' }],
+    citedSource: null,
+    unsourcedClaim: false,
   }
 
   it('should require id on each frame', () => {

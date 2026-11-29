@@ -15,6 +15,9 @@ const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 4 集�
    - description 從「邏輯敘事」段落節錄（≤ 200 字）
    - whenToApply 從「適用情境」節錄
    - questions：從 frame 的內容改寫成 3-5 條具體可執行 questions（針對單則新聞事件）
+   - sourceRefs：從「**出處：**」逐行抽出 { episodeId, startSec, endSec }，多集合併的 frame 每一集都要列
+   - citedSource：「**數字來源：**」寫的引述對象；寫「出處不明」或「無」時填 null
+   - unsourcedClaim：「**數字來源：**」寫「出處不明」時填 true，否則 false
 2. vocabulary：從 digest 全文抽出中性分析詞 vs KOL 口語對照、最多 10 組
 3. compliance.redFlags：digest Section 6 的合規重點
 4. 回應嚴格 DigestSchema JSON。
@@ -28,6 +31,14 @@ describe('buildTranscriptToDigestPrompt', () => {
 
   it('mentions DigestSchema', () => {
     expect(buildTranscriptToDigestPrompt(TEST_YT_VARS, 4)).toContain('DigestSchema')
+  })
+})
+
+describe('buildTranscriptToDigestPrompt 出處欄位', () => {
+  it('要求從「出處」與「數字來源」填 sourceRefs、citedSource、unsourcedClaim', () => {
+    const p = buildTranscriptToDigestPrompt(TEST_YT_VARS, 4)
+    for (const word of ['**出處：**', '**數字來源：**', 'sourceRefs', 'citedSource', 'unsourcedClaim', '出處不明'])
+      expect(p).toContain(word)
   })
 })
 
@@ -47,6 +58,16 @@ describe('buildTranscriptToDigestPrompt 依實際輸入描述素材', () => {
     const episodes = [{ episodeId: 'a', url: 'https://x.test/a' }, { episodeId: 'b', url: 'https://x.test/b' }] as unknown as EpisodeL3[]
     await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
     expect(vi.mocked(distillToDigest).mock.calls[0]?.[1]).toContain('直播 2 集的')
+  })
+
+  it('distillTranscriptToDigest 把各集的 episodeId 與網址交給出處對照', async () => {
+    vi.mocked(distillToDigest).mockClear()
+    const episodes = [{ episodeId: 'a', url: 'https://x.test/a', title: 't' }, { episodeId: 'b', url: 'https://x.test/b', title: 't' }] as unknown as EpisodeL3[]
+    await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
+    expect(vi.mocked(distillToDigest).mock.calls[0]?.[3].episodes).toEqual([
+      { episodeId: 'a', url: 'https://x.test/a' },
+      { episodeId: 'b', url: 'https://x.test/b' },
+    ])
   })
 })
 

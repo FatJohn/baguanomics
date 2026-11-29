@@ -141,12 +141,14 @@ describe('impactSchema', () => {
 })
 
 describe('analystFrameSchema', () => {
+  const provenance = { segmentRef: { startSec: 60, endSec: 120 }, citedSource: null }
   it('shouldAcceptPrimaryStrength', () => {
     expect(() => AnalystFrameSchema.parse({
       framePattern: '油價 → 通膨 → FED 鷹',
       whenApplicable: 'x',
       exampleQuote: '「通膨偏高」',
       strength: 'primary',
+      ...provenance,
     })).not.toThrow()
   })
   it('shouldRejectExampleQuoteOver300Chars', () => {
@@ -155,7 +157,21 @@ describe('analystFrameSchema', () => {
       whenApplicable: 'w',
       exampleQuote: '一'.repeat(301),
       strength: 'primary',
+      ...provenance,
     })).toThrow()
+  })
+  it('沒有 segmentRef 的招式不收', () => {
+    expect(() => AnalystFrameSchema.parse({
+      framePattern: 'p',
+      whenApplicable: 'w',
+      exampleQuote: 'q',
+      strength: 'primary',
+      citedSource: null,
+    })).toThrow()
+  })
+  it('引述來源可為講者點名的機構', () => {
+    const f = AnalystFrameSchema.parse({ framePattern: 'p', whenApplicable: 'w', exampleQuote: 'q', strength: 'primary', ...provenance, citedSource: '美國勞工統計局' })
+    expect(f.citedSource).toBe('美國勞工統計局')
   })
 })
 

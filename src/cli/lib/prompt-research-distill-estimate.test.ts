@@ -118,7 +118,7 @@ function successFor(stage: string): unknown {
     return { markdown: '測試 consolidated markdown output，無違規字眼' }
   if (stage === 'distill') {
     return {
-      analystFrames: [{ name: 'a', description: 'd', whenToApply: 'w', questions: ['q'] }],
+      analystFrames: [{ name: 'a', description: 'd', whenToApply: 'w', questions: ['q'], sourceRefs: [{ episodeId: '7-V-NWQpF7I', startSec: 0, endSec: 10 }], citedSource: null, unsourcedClaim: false }],
       analysisChecks: [],
       vocabulary: [],
       compliance: { redFlags: [], suggestedDisclaimer: null },

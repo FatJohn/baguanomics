@@ -24,7 +24,10 @@
             "questions": [
               "政策改變的 horizon 是 short-term 還是 structural？",
               "哪些 sector 直接受衝擊？"
-            ]
+            ],
+            "sources": [{ "url": "https://raw.githubusercontent.com/o/r/main/SKILL.md" }],
+            "citedSource": null,
+            "unsourcedClaim": false
           }
         },
         {
@@ -35,7 +38,10 @@
             "name": "ratio-check",
             "description": "公司基本面比對",
             "whenToApply": "公司財報發布",
-            "questions": ["過去 4 季 EPS 走勢？", "ROE 與同業比？"]
+            "questions": ["過去 4 季 EPS 走勢？", "ROE 與同業比？"],
+            "sources": [{ "url": "https://raw.githubusercontent.com/o/r/main/SKILL.md" }],
+            "citedSource": null,
+            "unsourcedClaim": false
           }
         }
       ]

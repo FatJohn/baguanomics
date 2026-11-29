@@ -14,6 +14,9 @@ function digest(slug: string, frames: Array<Partial<Digest['analystFrames'][numb
       description: f.description ?? 'd',
       whenToApply: f.whenToApply ?? 'w',
       questions: f.questions ?? ['q'],
+      sources: f.sources ?? [{ url: `https://example.com/${slug}` }],
+      citedSource: f.citedSource ?? null,
+      unsourcedClaim: f.unsourcedClaim ?? false,
     })),
     analysisChecks: [],
     vocabulary: [],
@@ -158,5 +161,15 @@ describe('mergeDigests JSON output', () => {
     const slugs = draft.frames.flatMap(g => g.items).map(i => i.sourceSlug)
     expect(slugs).toContain('source-a')
     expect(slugs).toContain('source-b')
+  })
+
+  it('draft 的每條框架保留 digest 帶來的出處、引述來源與出處不明標記', () => {
+    const sources = [
+      { url: 'https://www.youtube.com/watch?v=vidA', startSec: 10, endSec: 20 },
+      { url: 'https://www.youtube.com/watch?v=vidB', startSec: 30, endSec: 40 },
+    ]
+    const a = digest('yt', [{ whenToApply: 'p', sources, citedSource: '美國勞工統計局', unsourcedClaim: true }])
+    const { draft } = mergeDigests([a])
+    expect(draft.frames[0]?.items[0]?.frame).toMatchObject({ sources, citedSource: '美國勞工統計局', unsourcedClaim: true })
   })
 })

@@ -134,6 +134,11 @@ export const AnalystFrameSchema = z.object({
   whenApplicable: z.string().max(200),
   exampleQuote: z.string().min(1).max(300),
   strength: z.enum(['primary', 'secondary', 'passing']),
+  segmentRef: z.object({
+    startSec: z.number().int().nonnegative(),
+    endSec: z.number().int().positive(),
+  }),
+  citedSource: z.string().max(120).nullable(),
 })
 export type AnalystFrame = z.infer<typeof AnalystFrameSchema>
 

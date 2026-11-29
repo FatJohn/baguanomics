@@ -68,6 +68,8 @@ export const LENS_RESPONSE_SCHEMAS: Record<LensName, z.ZodType> = {
       whenApplicable: z.string(),
       exampleQuote: z.string(),
       strength: z.enum(['primary', 'secondary', 'passing']),
+      segmentRef,
+      citedSource: z.string().nullable(),
     })),
   }),
 }

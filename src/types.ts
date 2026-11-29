@@ -48,12 +48,25 @@ export type CustomSourceConfig = z.infer<typeof CustomSourceConfigSchema>
 
 // --- Digest ---
 
+// 逐字稿的出處是影片網址加起訖秒數；skill markdown 與文字檔只有檔案網址或本機路徑，不帶秒數。
+const FrameSourceSchema = z.object({
+  url: z.string().min(1),
+  startSec: z.number().int().nonnegative().optional(),
+  endSec: z.number().int().positive().optional(),
+}).refine(s => (s.startSec === undefined) === (s.endSec === undefined), {
+  message: '出處的 startSec 與 endSec 要同時提供或同時省略',
+})
+
 const AnalystFrameSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   description: z.string().min(1),
   whenToApply: z.string().min(1),
   questions: z.array(z.string().min(1)).min(1),
+  sources: z.array(FrameSourceSchema).min(1),
+  // 框架裡的數字或經驗法則講者說是引述誰；unsourcedClaim 是有這類說法但素材沒講來源（出處不明）。
+  citedSource: z.string().min(1).nullable(),
+  unsourcedClaim: z.boolean(),
 })
 
 const AnalysisCheckSchema = z.object({
@@ -97,6 +110,7 @@ export const DigestSchema = z.object({
 })
 export type Digest = z.infer<typeof DigestSchema>
 export type AnalystFrame = z.infer<typeof AnalystFrameSchema>
+export type FrameSource = z.infer<typeof FrameSourceSchema>
 // knip-ignore -- public API type used by merger and compiler consumers
 export type VocabularyItem = z.infer<typeof VocabularyItemSchema>
 // knip-ignore -- public API type used by compiler compliance consumers

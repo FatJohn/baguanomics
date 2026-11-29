@@ -18,4 +18,11 @@ describe('buildSkillDistillSystemPrompt', () => {
     const p = buildSkillDistillSystemPrompt(FIXTURE_FORBIDDEN_PHRASES)
     expect(p).toContain('新聞事件')
   })
+
+  it('要求標出引述來源與出處不明，sourceRefs 一律空陣列', () => {
+    const p = buildSkillDistillSystemPrompt(FIXTURE_FORBIDDEN_PHRASES)
+    expect(p).toContain('citedSource')
+    expect(p).toContain('unsourcedClaim')
+    expect(p).toContain('sourceRefs 一律輸出空陣列')
+  })
 })
