@@ -3,7 +3,7 @@
 讀者：維護 suanomics prompt 的開發者
 型別：入口
 
-baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。素材來源與蒸餾產物見下方表格。它只寫自己的輸出目錄，不改 suanomics 的任何檔案；要不要把候選內容併進 suanomics，由人看 diff 決定。
+baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。素材來源與蒸餾產物見下方表格。它只寫自己的輸出目錄，不改 suanomics 的任何檔案；要不要把候選內容併進 suanomics，由人在項目總表上逐條決定。
 
 ## 快速開始
 
@@ -57,7 +57,9 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 | `run-log.jsonl` | YouTube 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
 | `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段，每條框架附出處連結 |
 | `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
-| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數與出處不明的框架數（`unsourcedFrames`） |
+| `compiled/items.md` | 項目總表：每條框架（`F01`…）、用詞（`T01`…）與紅線（`R01`…）一行，列來源 slug、適用 agent，留空的決定欄；重跑 compile 會重產 |
+| `compiled/items/<編號>.md` | 單一項目的全文：框架含出處、whenToApply、description、questions；用詞含避免用詞與理由；紅線只給 synthesizer 樣式的 agent |
+| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數、出處不明的框架數（`unsourcedFrames`），與每個項目的編號、類型、來源、適用 agent、檔案（`items`） |
 
 ## 開發
 

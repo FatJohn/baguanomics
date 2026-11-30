@@ -47,7 +47,7 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 ### 程式只寫 `--out` 指定的輸出目錄與 distill 的 run 目錄，不寫入 `--specs` 指向的目錄或 suanomics 的任何檔案（CRITICAL）
 
-候選 prompt 要不要併進 suanomics 由人看 diff 決定；工具自己動到 suanomics 的檔就跳過了這一步。決策見 suanomics 的 [Prompt 研究工具拆成獨立 repo，介面是檔案](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0008-split-prompt-research.md)。
+候選 prompt 要不要併進 suanomics 由人在項目總表上逐條決定；工具自己動到 suanomics 的檔就跳過了這一步。決策見 suanomics 的 [Prompt 研究工具拆成獨立 repo，介面是檔案](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0008-split-prompt-research.md)。
 
 ### 合規檢查用的禁用語清單、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
 

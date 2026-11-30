@@ -63,11 +63,11 @@
    pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
    ```
 
-6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條、幾條出處不明，再逐份看 `<run 目錄>/compiled/diffs/` 的 diff。diff 裡每條框架下有「出處：」行，影片出處的網址帶 `t` 參數，點了跳到那一段；「數字來源：出處不明」表示框架裡的數字或經驗法則，講者沒講是引述誰。
+6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條、幾條出處不明，再打開 `<run 目錄>/compiled/items.md` 項目總表。每條框架、用詞與紅線是一個項目，各自一個檔案，寫著來源 slug 與適用的 agent；同一條框架適用多個 agent 也只出現一次。項目裡的框架有「出處：」行，影片出處的網址帶 `t` 參數，點了跳到那一段；「數字來源：出處不明」表示框架裡的數字或經驗法則，講者沒講是引述誰。整段接在現行 prompt 後面的候選與 diff 仍在 `compiled/candidates/`、`compiled/diffs/`，想看整段效果時再看。
 
    ```bash
    cat <run 目錄>/compiled/summary.json
-   ls <run 目錄>/compiled/diffs/
+   cat <run 目錄>/compiled/items.md
    ```
 
 ## 換成其他來源
@@ -106,4 +106,4 @@
 
 ## 下一步
 
-候選 prompt 是把整段「研究素材補充」接在現行 prompt 後面，不適合整份採用。逐條挑出要用的框架與用詞後，手動改 suanomics 的 prompt 常數，再照 suanomics 的 [目標 prompt 規格的〈一致性怎麼維持〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#一致性怎麼維持) 重產規格檔。
+依項目總表逐條處理。重跑 compile 會整個重建 `compiled/` 並重新編號，填在原檔的決定會消失，所以先複製一份：`cp -R <run 目錄>/compiled <run 目錄>/review`。在 `review/items.md` 讀每列連到的項目檔，於決定欄填「採用」「改寫後採用」或「不採用」。填完後，把採用與改寫後採用的項目手動寫進對應 agent 的 suanomics prompt 常數；要寫進哪些 agent 看總表的「適用 agent」欄。改完再照 suanomics 的 [目標 prompt 規格的〈一致性怎麼維持〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#一致性怎麼維持) 重產規格檔。

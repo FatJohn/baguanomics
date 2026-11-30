@@ -1,9 +1,11 @@
 import type { CompiledCandidate } from './compiler.js'
+import type { CandidateItem } from './items.js'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { loadSpecs } from '../spec/load-specs.js'
 import { MergedDraftSchema } from '../types.js'
 import { compileCandidates } from './compiler.js'
+import { buildItems, itemPath, renderItemFile, renderItemsTable } from './items.js'
 
 export interface RunCompileParams {
   /** distill 的 run 目錄，內含 merged-analyzer-prompt-draft.json */
@@ -18,7 +20,20 @@ export interface RunCompileResult {
   writtenPaths: string[]
 }
 
-/** 讀 draft 與規格檔，寫 <runDir>/compiled/ 下的 candidate、diff 與 summary.json。不覆蓋 suanomics 的任何檔案。 */
+async function writeItems(outDir: string, items: readonly CandidateItem[]): Promise<string[]> {
+  await mkdir(join(outDir, 'items'), { recursive: true })
+  const paths: string[] = []
+  for (const item of items) {
+    const path = join(outDir, itemPath(item))
+    await writeFile(path, renderItemFile(item), 'utf8')
+    paths.push(path)
+  }
+  const tablePath = join(outDir, 'items.md')
+  await writeFile(tablePath, renderItemsTable(items), 'utf8')
+  return [...paths, tablePath]
+}
+
+/** 讀 draft 與規格檔，寫 <runDir>/compiled/ 下的 candidate、diff、逐條項目、項目總表與 summary.json。不覆蓋 suanomics 的任何檔案。 */
 export async function runCompile(p: RunCompileParams): Promise<RunCompileResult> {
   const draftPath = resolve(p.runDir, 'merged-analyzer-prompt-draft.json')
   const draft = MergedDraftSchema.parse(JSON.parse(await readFile(draftPath, 'utf8')))
@@ -39,6 +54,8 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
     await writeFile(diffPath, c.diff, 'utf8')
     writtenPaths.push(candidatePath, diffPath)
   }
+  const items = buildItems(specs, draft)
+  writtenPaths.push(...await writeItems(outDir, items))
   const summaryPath = join(outDir, 'summary.json')
   const summary = {
     draft: draftPath,
@@ -54,6 +71,8 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
       droppedTerms: c.droppedTerms,
       unsourcedFrames: c.unsourcedFrames,
     })),
+    itemsTable: 'items.md',
+    items: items.map(({ body: _body, ...rest }) => ({ ...rest, file: itemPath(rest) })),
   }
   await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8')
   writtenPaths.push(summaryPath)
