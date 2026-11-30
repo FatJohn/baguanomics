@@ -63,7 +63,7 @@
    pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
    ```
 
-6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條、幾條出處不明，再打開 `<run 目錄>/compiled/items.md` 項目總表。每條框架、用詞與紅線是一個項目，各自一個檔案，寫著來源 slug 與適用的 agent；同一條框架適用多個 agent 也只出現一次。項目裡的框架有「出處：」行，影片出處的網址帶 `t` 參數，點了跳到那一段；「數字來源：出處不明」表示框架裡的數字或經驗法則，講者沒講是引述誰。整段接在現行 prompt 後面的候選與 diff 仍在 `compiled/candidates/`、`compiled/diffs/`，想看整段效果時再看。
+6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條、幾條出處不明、幾條被標記走向暗示，再打開 `<run 目錄>/compiled/items.md` 項目總表。每條框架、用詞與紅線是一個項目，各自一個檔案，寫著來源 slug 與適用的 agent；同一條框架適用多個 agent 也只出現一次。項目裡的框架有「出處：」行，影片出處的網址帶 `t` 參數，點了跳到那一段；「數字來源：出處不明」表示框架裡的數字或經驗法則，講者沒講是引述誰。「走向暗示」欄有內容的框架含預告價格轉折或後續路徑的詞（例如見頂、修復），欄內寫出命中的詞與那一句；這些框架沒有放進候選 prompt，採用前要先改寫掉那一句。這是詞表比對，會漏抓不含這些詞的結論句，也可能標到只是在問問題的框架，仍要逐條看。整段接在現行 prompt 後面的候選與 diff 仍在 `compiled/candidates/`、`compiled/diffs/`，想看整段效果時再看。
 
    ```bash
    cat <run 目錄>/compiled/summary.json
