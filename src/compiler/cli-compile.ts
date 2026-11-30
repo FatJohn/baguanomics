@@ -5,6 +5,7 @@ import { join, resolve } from 'node:path'
 import { loadSpecs } from '../spec/load-specs.js'
 import { MergedDraftSchema } from '../types.js'
 import { compileCandidates } from './compiler.js'
+import { detectDirectionHints } from './direction-hint.js'
 import { buildItems, itemPath, renderItemFile, renderItemsTable } from './items.js'
 
 export interface RunCompileParams {
@@ -38,7 +39,7 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
   const draftPath = resolve(p.runDir, 'merged-analyzer-prompt-draft.json')
   const draft = MergedDraftSchema.parse(JSON.parse(await readFile(draftPath, 'utf8')))
   const specs = await loadSpecs(resolve(p.specsDir))
-  const candidates = compileCandidates(specs, draft)
+  const candidates = compileCandidates(specs, draft, detectDirectionHints)
 
   const outDir = resolve(p.runDir, 'compiled')
   // 每次重建：agent 改名或改成 none 後，舊候選留著會被當成這次的結果。
@@ -54,7 +55,8 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
     await writeFile(diffPath, c.diff, 'utf8')
     writtenPaths.push(candidatePath, diffPath)
   }
-  const items = buildItems(specs, draft)
+  const items = buildItems(specs, draft, detectDirectionHints)
+  const hinted = items.filter(i => i.directionHints.length > 0)
   writtenPaths.push(...await writeItems(outDir, items))
   const summaryPath = join(outDir, 'summary.json')
   const summary = {
@@ -70,7 +72,12 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
       droppedFrames: c.droppedFrames,
       droppedTerms: c.droppedTerms,
       unsourcedFrames: c.unsourcedFrames,
+      directionHintFrames: c.directionHintFrames,
     })),
+    directionHints: {
+      count: hinted.length,
+      items: hinted.map(i => ({ id: i.id, title: i.title, reasons: i.directionHints })),
+    },
     itemsTable: 'items.md',
     items: items.map(({ body: _body, ...rest }) => ({ ...rest, file: itemPath(rest) })),
   }

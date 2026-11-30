@@ -32,3 +32,13 @@ describe('compileCandidates', () => {
     expect(analyst?.diff).toContain(`--- ${analyst?.specPath}#ANALYST_TIER1_SYSTEM`)
   })
 })
+
+describe('compileCandidates：走向暗示', () => {
+  it('偵測函式傳到每份候選，被標記的框架不進候選並記條數', async () => {
+    const out = compileCandidates(await loadSpecs(SPECS_DIR), draft, f => (f.name === 'ratio-check' ? ['「見頂」：x'] : []))
+    expect(out.map(c => [c.agent, c.directionHintFrames, c.candidate.includes('ratio-check')])).toEqual([
+      ['analyst-tier1', 1, false],
+      ['synthesizer', 1, false],
+    ])
+  })
+})
