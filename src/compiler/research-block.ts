@@ -20,16 +20,16 @@ export interface ResearchBlock {
   unsourcedFrames: number
 }
 
-function violates(text: string, forbidden: readonly string[]): boolean {
+export function violates(text: string, forbidden: readonly string[]): boolean {
   return containsForbiddenPhrase(text, forbidden).hit || containsTickerDirection(text).hit
 }
 
-function frameText(f: CollectedFrame): string {
+export function frameText(f: CollectedFrame): string {
   return [f.name, f.description, f.whenToApply, ...f.questions, f.citedSource ?? ''].join('\n')
 }
 
-function renderFrame(f: CollectedFrame, style: PromptSpec['frameStyle']): string[] {
-  const lines = ['', `### [from: ${f.sourceSlug}] ${f.name}`, `出處：${formatFrameSources(f.sources)}`]
+export function frameBodyLines(f: CollectedFrame, style: PromptSpec['frameStyle']): string[] {
+  const lines = [`出處：${formatFrameSources(f.sources)}`]
   if (f.unsourcedClaim)
     lines.push('數字來源：出處不明')
   else if (f.citedSource)
@@ -44,10 +44,20 @@ function renderFrame(f: CollectedFrame, style: PromptSpec['frameStyle']): string
   return lines
 }
 
+function renderFrame(f: CollectedFrame, style: PromptSpec['frameStyle']): string[] {
+  return ['', `### [from: ${f.sourceSlug}] ${f.name}`, ...frameBodyLines(f, style)]
+}
+
+/** 規格檔會列進候選的術語：去掉抽象評價贅詞與帶禁用語者。 */
+export function keptTerms(terms: readonly string[], spec: PromptSpec): string[] {
+  const garnish = new Set(spec.garnishTerms)
+  return terms.filter(t => !garnish.has(t) && !violates(t, spec.forbiddenPhrases))
+}
+
 function vocabularyLines(draft: MergedDraft, spec: PromptSpec): { lines: string[], dropped: number } {
   const garnish = new Set(spec.garnishTerms)
   const terms = draft.vocabulary.map(v => v.entry.preferred).filter(p => !garnish.has(p))
-  const kept = terms.filter(t => !violates(t, spec.forbiddenPhrases))
+  const kept = keptTerms(terms, spec)
   const lines: string[] = []
   if (spec.garnishTerms.length > 0)
     lines.push(`- 嚴禁固定贅尾：不要把抽象評價詞（${spec.garnishTerms.join(' / ')}）當每條 mechanism 的固定收尾、或反覆堆砌不帶新資訊。每句都要有具體實體 / 數字 / 機制。`)
