@@ -59,8 +59,8 @@ CI（`.github/workflows/ci.yml`）在每個 PR 與 `main` 的 push 跑上面六�
 | `BAGUANOMICS_MODEL` 指定的 model 在 `MODEL_PRICING` 要有價格 | `src/llm.ts` 的 `resolveModel` 執行時丟錯 |
 | 改了 `src/sources/yt-transcript/prompts.ts` 而沒重產 baseline fixture | `pnpm test`（`prompts.test.ts`）；重產指令 `pnpm exec tsx scripts/regen-prompts-baseline.ts` |
 | lint、type-check、測試、knip 全部通過 | CI `Lint`、`Type check`、`Test`、`Knip` |
-| workflow 的 action 釘 commit SHA、最小 `permissions`、不用 `pull_request_target` | CI `Audit workflows`（zizmor） |
-| `src/`、`scripts/` 不放 emoji | CI `Check emoji` |
+| workflow 的 action 釘 commit SHA、宣告 `permissions`、不用 `pull_request_target` | CI `Audit workflows`（zizmor） |
+| `src/`、`scripts/` 不放 emoji（Emoji_Presentation 字元或帶 U+FE0F） | CI `Check emoji` |
 | 長存文件通過 `check_docs.py`，本檔規則清單與 `docs/rules/coding.md` 同步 | CI `Check docs`、`Check rules index`（`tools/agents-guideline/`） |
 | `main` 要走 PR、`ci` 與 `gitleaks` 兩個 check 通過、commit 要簽章、禁 force push 與刪除 | GitHub ruleset |
 
