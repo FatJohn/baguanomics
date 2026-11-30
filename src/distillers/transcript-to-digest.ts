@@ -21,6 +21,9 @@ export function buildTranscriptToDigestPrompt(vars: DeepPipelinePromptVars, epis
    - description 從「邏輯敘事」段落節錄（≤ 200 字）
    - whenToApply 從「適用情境」節錄
    - questions：從 frame 的內容改寫成 3-5 條具體可執行 questions（針對單則新聞事件）
+   - sourceRefs：從 user 訊息末尾的「招式出處索引」挑出這條 frame 依據的招式，逐筆抄 { episodeId, startSec, endSec }；多集合併的 frame 每一集都要列
+   - citedSource：「**數字來源：**」寫的引述對象；寫「出處不明」或「無」時填 null
+   - unsourcedClaim：「**數字來源：**」寫「出處不明」時填 true，否則 false
 2. vocabulary：從 digest 全文抽出中性分析詞 vs KOL 口語對照、最多 10 組
 3. compliance.redFlags：digest Section 6 的合規重點
 4. 回應嚴格 DigestSchema JSON。
@@ -30,6 +33,14 @@ export function buildTranscriptToDigestPrompt(vars: DeepPipelinePromptVars, epis
 
 export function extractVideoIdsFromEpisodes(episodes: readonly EpisodeL3[]): string[] {
   return episodes.map(ep => ep.episodeId)
+}
+
+// sourceRefs 的唯一來源：模型只能從這份索引抄 episodeId 與秒數，不從彙整稿推測。
+export function buildFrameSourceIndex(episodes: readonly EpisodeL3[]): string {
+  const lines = episodes.flatMap(ep => ep.analystFrames.map(f =>
+    `- episodeId: ${ep.episodeId} | startSec: ${f.segmentRef.startSec} | endSec: ${f.segmentRef.endSec} | 招式：${f.framePattern} | 引述：${f.citedSource ?? '無'}`,
+  ))
+  return `## 招式出處索引\n${lines.join('\n')}`
 }
 
 export interface TranscriptToDigestParams {
@@ -42,10 +53,11 @@ export interface TranscriptToDigestParams {
 
 export async function distillTranscriptToDigest(params: TranscriptToDigestParams): Promise<Digest> {
   const systemPrompt = buildTranscriptToDigestPrompt(params.promptVars, params.episodes.length)
-  const userContent = `sourceSlug: ${params.sourceSlug}\n\n---\n\n${params.consolidatedMarkdown}`
+  const userContent = `sourceSlug: ${params.sourceSlug}\n\n---\n\n${params.consolidatedMarkdown}\n\n---\n\n${buildFrameSourceIndex(params.episodes)}`
   return distillToDigest('distill', systemPrompt, userContent, {
     sourceSlug: params.sourceSlug,
     sourceKind: params.sourceKind,
     rawSourceRef: { url: params.episodes[0]?.url },
+    episodes: params.episodes.map(ep => ({ episodeId: ep.episodeId, url: ep.url, durationSec: ep.durationSec })),
   })
 }

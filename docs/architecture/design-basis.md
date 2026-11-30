@@ -41,7 +41,7 @@ flowchart LR
 | distill CLI | 解析來源參數、讀規格檔的禁用語、估算並把關花費、逐一蒸餾來源、合併、寫 run 目錄 | `src/cli/prompt-research-distill.ts` |
 | 來源 | 依來源類型取得素材並分派到對應的蒸餾路徑 | `src/sources/` |
 | deep pipeline | 逐字稿的四段處理，見〈蒸餾流程〉 | `src/pipeline/`、`src/sources/yt-transcript/` |
-| distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上，不讓 LLM 產生 | `src/distillers/` |
+| distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上、框架出處的網址由程式對照，不讓 LLM 產生 | `src/distillers/` |
 | merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
 | 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
 | compile CLI | 規格檔乘上 draft，產出每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
@@ -81,6 +81,20 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 | distill | 從彙整稿取出 digest | `DISTILL_MAX_ATTEMPTS` | 每個來源一次 |
 
 多個來源之間依序跑；尖峰並行是 `EPISODE_CONCURRENCY` 乘 `LENS_CONCURRENCY`。segmenter、lens、consolidator 三段的完成、重試與截斷事件寫進 run 目錄的 `run-log.jsonl`；distill 段不寫事件。
+
+## 框架出處
+
+每條框架帶出處（`sources`），審候選的人點回素材確認框架有沒有忠實反映原話。逐字稿的出處是影片網址加起訖秒數；skill markdown 是檔案網址，文字檔是本機路徑，都不帶秒數。出處不用發布時間：直播頁的發布時間是從「N 天前」估的，`--url` 抓不到 metadata 時是執行當下。
+
+| 段 | 做什麼 |
+|---|---|
+| lens | `analyst_frames` 每條招式帶 `segmentRef`（transcript 時間段）與 `citedSource`（講者說數字引述誰） |
+| consolidator | 每條 Frame 寫「數字來源」（引述對象、「出處不明」或「無」）；不寫秒數，四位數秒數會被合規掃描當成股號 |
+| distill | 彙整稿後附上各集 lens 招式的出處索引，模型從索引挑出每條 frame 依據的招式，多集合併的每一集都列；程式只認本次的集數並換成影片網址 |
+| 對不上的出處 | 不屬於本次集數、起訖顛倒或起點超過已知片長的出處丟掉；一條框架一個出處都不剩就丟掉那條並在 stderr 記條數，全部丟光才整份 digest 重試 |
+| compile | 候選每條框架列「出處：」（影片網址帶 `t` 參數）與「數字來源：」；出處不明的條數記在 `summary.json` 的 `unsourcedFrames` |
+
+`unsourcedClaim` 是框架含具體數字或「歷史經驗」類說法、而素材沒講來源；判斷由模型做，不上網查證數字。沒有 `sources` 的 merged draft 讀不進 compile，這個欄位加上之前的 run 目錄要重跑 distill 才能編譯。
 
 ## 合規
 

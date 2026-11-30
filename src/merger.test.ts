@@ -14,6 +14,9 @@ function digest(slug: string, frames: Array<Partial<Digest['analystFrames'][numb
       description: f.description ?? 'd',
       whenToApply: f.whenToApply ?? 'w',
       questions: f.questions ?? ['q'],
+      sources: f.sources ?? [{ url: `https://example.com/${slug}` }],
+      citedSource: f.citedSource ?? null,
+      unsourcedClaim: f.unsourcedClaim ?? false,
     })),
     analysisChecks: [],
     vocabulary: [],
@@ -158,5 +161,27 @@ describe('mergeDigests JSON output', () => {
     const slugs = draft.frames.flatMap(g => g.items).map(i => i.sourceSlug)
     expect(slugs).toContain('source-a')
     expect(slugs).toContain('source-b')
+  })
+
+  it('draft 的每條框架保留 digest 帶來的出處、引述來源與出處不明標記', () => {
+    const sources = [
+      { url: 'https://www.youtube.com/watch?v=vidA', startSec: 10, endSec: 20 },
+      { url: 'https://www.youtube.com/watch?v=vidB', startSec: 30, endSec: 40 },
+    ]
+    const a = digest('yt', [{ whenToApply: 'p', sources, citedSource: '美國勞工統計局', unsourcedClaim: true }])
+    const { draft } = mergeDigests([a])
+    expect(draft.frames[0]?.items[0]?.frame).toMatchObject({ sources, citedSource: '美國勞工統計局', unsourcedClaim: true })
+  })
+})
+
+describe('renderMergedMarkdown：框架出處', () => {
+  it('每條框架列出處，出處不明的另外標記', () => {
+    const a = digest('yt', [
+      { name: 'f1', whenToApply: 'p', sources: [{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 10, endSec: 20 }], unsourcedClaim: true },
+      { name: 'f2', whenToApply: 'zzzzzz', citedSource: '美國勞工統計局' },
+    ])
+    const md = renderMergedMarkdown([a], '2026-04-22T00:00:00Z')
+    expect(md).toContain('  sources: https://www.youtube.com/watch?v=vidA&t=10s（0:10–0:20）\n  citedSource: 出處不明')
+    expect(md).toContain('  sources: https://example.com/yt\n  citedSource: 美國勞工統計局')
   })
 })

@@ -1,4 +1,4 @@
-import type { Digest, SourceKind } from '../types.js'
+import type { Digest, FrameSource, SourceKind } from '../types.js'
 import type { DigestResponse } from './digest-response-schema.js'
 import { ZodError } from 'zod'
 import { callStructured, LlmOutputError } from '../llm.js'
@@ -13,6 +13,38 @@ export interface DigestMeta {
   sourceSlug: string
   sourceKind: SourceKind
   rawSourceRef: Digest['rawSourceRef']
+  /** 逐字稿來源才有：模型回的 episodeId 只認這些集數，換成各集的影片網址；durationSec 為 0 表示片長未知。 */
+  episodes?: ReadonlyArray<{ episodeId: string, url: string, durationSec: number }>
+}
+
+type SourceRef = DigestResponse['analystFrames'][number]['sourceRefs'][number]
+
+// 模型給的 episodeId 不在本次集數、起訖不合理或超過已知片長就丟掉；模型偶爾把 episodeId 寫成網址，含已知 id 就認。
+function frameSources(refs: readonly SourceRef[], meta: DigestMeta): FrameSource[] {
+  const episodes = meta.episodes
+  if (!episodes) {
+    const location = meta.rawSourceRef.url ?? meta.rawSourceRef.localPath
+    return location ? [{ url: location }] : []
+  }
+  return refs.flatMap((r) => {
+    const ep = episodes.find(e => e.episodeId === r.episodeId) ?? episodes.find(e => r.episodeId.includes(e.episodeId))
+    const inRange = r.startSec >= 0 && r.endSec >= r.startSec && (ep?.durationSec === 0 || r.startSec <= (ep?.durationSec ?? 0))
+    return ep && inRange ? [{ url: ep.url, startSec: r.startSec, endSec: r.endSec }] : []
+  })
+}
+
+// 一條框架對不上出處就整份重試會白花前面幾段的費用，所以只丟那一條；全部丟光時 DigestSchema 擋下並觸發重試。
+function framesWithSources(res: DigestResponse, meta: DigestMeta): Digest['analystFrames'] {
+  const frames = res.analystFrames.map(({ sourceRefs, ...f }) => ({
+    ...f,
+    id: hashFrameId(f.name, f.whenToApply),
+    sources: frameSources(sourceRefs, meta),
+    citedSource: f.unsourcedClaim ? null : (f.citedSource?.trim() || null),
+  }))
+  const kept = frames.filter(f => f.sources.length > 0)
+  if (kept.length < frames.length)
+    console.warn(`[distill] ${meta.sourceSlug}：${frames.length - kept.length} 條框架沒有有效出處，已丟掉`)
+  return kept
 }
 
 // id 不讓 LLM 產生（不穩定），parse 後以內容雜湊補上。
@@ -22,7 +54,7 @@ export function toDigest(res: DigestResponse, meta: DigestMeta): Digest {
     sourceKind: meta.sourceKind,
     generatedAt: new Date().toISOString(),
     rawSourceRef: meta.rawSourceRef,
-    analystFrames: res.analystFrames.map(f => ({ ...f, id: hashFrameId(f.name, f.whenToApply) })),
+    analystFrames: framesWithSources(res, meta),
     analysisChecks: res.analysisChecks,
     vocabulary: res.vocabulary.map(v => ({ ...v, id: hashVocabId(v.preferred) })),
     compliance: {

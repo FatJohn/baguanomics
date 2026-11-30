@@ -12,6 +12,9 @@ export function buildSkillDistillSystemPrompt(forbiddenPhrases: readonly string[
 2. questions 列 3–7 條、具體、可執行（不要「分析影響」這種廢話）
 3. whenToApply 要明確、例：「新聞提到央行政策改變時」
 4. frames 至少 1 個、最多 8 個
+5. citedSource：frame 裡的具體數字或「歷史經驗」類說法，原文說是引述誰（機構、報告、人名）；沒有這類說法或原文沒講來源填 null
+6. unsourcedClaim：frame 含具體數字或「歷史經驗」類說法、但原文沒講出來源時填 true（出處不明），否則 false
+7. sourceRefs 一律輸出空陣列（出處由程式補上檔案位置）
 
 輸出 analysisChecks：
 - 若原文提供具體量化檢查（ratio、thresholds）、抽成可執行步驟

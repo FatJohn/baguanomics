@@ -63,7 +63,7 @@
    pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
    ```
 
-6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條，再逐份看 `<run 目錄>/compiled/diffs/` 的 diff。
+6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條、幾條出處不明，再逐份看 `<run 目錄>/compiled/diffs/` 的 diff。diff 裡每條框架下有「出處：」行，影片出處的網址帶 `t` 參數，點了跳到那一段；「數字來源：出處不明」表示框架裡的數字或經驗法則，講者沒講是引述誰。
 
    ```bash
    cat <run 目錄>/compiled/summary.json

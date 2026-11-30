@@ -101,6 +101,21 @@ describe('consolidator prompt 依實際輸入描述素材', () => {
   })
 })
 
+describe('框架出處指示', () => {
+  it('analyst_frames lens 要求 segmentRef 與引述來源', () => {
+    const p = buildLensExtractorSystemPrompt('analyst_frames', TEST_YT_VARS)
+    expect(p).toContain('segmentRef：這條招式')
+    expect(p).toContain('citedSource')
+  })
+
+  it('consolidator 每條 Frame 寫數字來源，不寫秒數出處（四位數秒數會被合規掃描當成股號）', () => {
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
+    expect(p).toContain('**數字來源：**')
+    expect(p).toContain('出處不明')
+    expect(p).not.toContain('**出處：**')
+  })
+})
+
 describe('數據解讀聚焦指示', () => {
   it('analyst_frames lens 優先擷取數據解讀型招式', () => {
     const p = buildLensExtractorSystemPrompt('analyst_frames', TEST_YT_VARS)

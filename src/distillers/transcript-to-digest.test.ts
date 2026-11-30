@@ -15,6 +15,9 @@ const YT_DISTILLER_PROMPT_BASELINE = `你收到一份來自 YT KOL 直播 4 集�
    - description 從「邏輯敘事」段落節錄（≤ 200 字）
    - whenToApply 從「適用情境」節錄
    - questions：從 frame 的內容改寫成 3-5 條具體可執行 questions（針對單則新聞事件）
+   - sourceRefs：從 user 訊息末尾的「招式出處索引」挑出這條 frame 依據的招式，逐筆抄 { episodeId, startSec, endSec }；多集合併的 frame 每一集都要列
+   - citedSource：「**數字來源：**」寫的引述對象；寫「出處不明」或「無」時填 null
+   - unsourcedClaim：「**數字來源：**」寫「出處不明」時填 true，否則 false
 2. vocabulary：從 digest 全文抽出中性分析詞 vs KOL 口語對照、最多 10 組
 3. compliance.redFlags：digest Section 6 的合規重點
 4. 回應嚴格 DigestSchema JSON。
@@ -31,6 +34,14 @@ describe('buildTranscriptToDigestPrompt', () => {
   })
 })
 
+describe('buildTranscriptToDigestPrompt 出處欄位', () => {
+  it('要求從招式出處索引填 sourceRefs、從「數字來源」填 citedSource 與 unsourcedClaim', () => {
+    const p = buildTranscriptToDigestPrompt(TEST_YT_VARS, 4)
+    for (const word of ['招式出處索引', '多集合併的 frame 每一集都要列', '**數字來源：**', 'sourceRefs', 'citedSource', 'unsourcedClaim', '出處不明'])
+      expect(p).toContain(word)
+  })
+})
+
 describe('buildTranscriptToDigestPrompt additional coverage', () => {
   it('keeps digestTitlePrefix-derived word for distiller source label', () => {
     // yt: digestTitlePrefix='YT Analyst Digest' → first word 'YT'
@@ -44,9 +55,30 @@ describe('buildTranscriptToDigestPrompt 依實際輸入描述素材', () => {
   })
 
   it('distillTranscriptToDigest 依傳入的 episodes 數量組 system prompt', async () => {
-    const episodes = [{ episodeId: 'a', url: 'https://x.test/a' }, { episodeId: 'b', url: 'https://x.test/b' }] as unknown as EpisodeL3[]
+    const episodes = [{ episodeId: 'a', url: 'https://x.test/a', analystFrames: [] }, { episodeId: 'b', url: 'https://x.test/b', analystFrames: [] }] as unknown as EpisodeL3[]
     await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
     expect(vi.mocked(distillToDigest).mock.calls[0]?.[1]).toContain('直播 2 集的')
+  })
+
+  it('distillTranscriptToDigest 把各集的 episodeId、網址與片長交給出處對照', async () => {
+    vi.mocked(distillToDigest).mockClear()
+    const episodes = [{ episodeId: 'a', url: 'https://x.test/a', durationSec: 600, analystFrames: [] }, { episodeId: 'b', url: 'https://x.test/b', durationSec: 0, analystFrames: [] }] as unknown as EpisodeL3[]
+    await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
+    expect(vi.mocked(distillToDigest).mock.calls[0]?.[3].episodes).toEqual([
+      { episodeId: 'a', url: 'https://x.test/a', durationSec: 600 },
+      { episodeId: 'b', url: 'https://x.test/b', durationSec: 0 },
+    ])
+  })
+
+  it('distillTranscriptToDigest 在彙整稿後附上各集 lens 招式的出處索引', async () => {
+    vi.mocked(distillToDigest).mockClear()
+    const frame = { framePattern: '油價 → 通膨 → FED', whenApplicable: 'w', exampleQuote: 'q', strength: 'primary', segmentRef: { startSec: 1830, endSec: 2105 }, citedSource: '美國勞工統計局' }
+    const episodes = [{ episodeId: 'vidA', url: 'https://x.test/a', durationSec: 3600, analystFrames: [frame, { ...frame, framePattern: '殖利率曲線', segmentRef: { startSec: 5, endSec: 60 }, citedSource: null }] }] as unknown as EpisodeL3[]
+    await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
+    const user = vi.mocked(distillToDigest).mock.calls[0]?.[2] ?? ''
+    expect(user.indexOf('# md')).toBeLessThan(user.indexOf('## 招式出處索引'))
+    expect(user).toContain('- episodeId: vidA | startSec: 1830 | endSec: 2105 | 招式：油價 → 通膨 → FED | 引述：美國勞工統計局')
+    expect(user).toContain('- episodeId: vidA | startSec: 5 | endSec: 60 | 招式：殖利率曲線 | 引述：無')
   })
 })
 

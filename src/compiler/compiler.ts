@@ -11,6 +11,7 @@ export interface CompiledCandidate {
   diff: string
   droppedFrames: number
   droppedTerms: number
+  unsourcedFrames: number
 }
 
 /**
@@ -36,6 +37,7 @@ export function compileCandidates(specs: readonly LoadedSpec[], draft: MergedDra
         }),
         droppedFrames: block.droppedFrames,
         droppedTerms: block.droppedTerms,
+        unsourcedFrames: block.unsourcedFrames,
       })
     }
   }

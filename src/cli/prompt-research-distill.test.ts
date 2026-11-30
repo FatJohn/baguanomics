@@ -41,7 +41,7 @@ function fakeDigest(slug: string): Digest {
     sourceSlug: slug,
     sourceKind: 'skill-markdown',
     generatedAt: new Date().toISOString(),
-    analystFrames: [{ id: 'frame-1', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'] }],
+    analystFrames: [{ id: 'frame-1', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
     analysisChecks: [],
     vocabulary: [],
     rawSourceRef: {},
