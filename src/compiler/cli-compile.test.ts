@@ -72,11 +72,29 @@ describe('runCompile', () => {
     const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
     expect(summary.itemsTable).toBe('items.md')
     expect(summary.items).toEqual([
-      { id: 'F01', kind: 'frame', title: '5-phase scoping workflow', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/F01.md' },
-      { id: 'F02', kind: 'frame', title: 'ratio-check', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/F02.md' },
-      { id: 'T01', kind: 'term', title: '配置比重提升', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/T01.md' },
-      { id: 'R01', kind: 'redFlag', title: '個股 ticker + 方向性動詞 — 禁', sourceSlug: 'skill-financial-analyst', agents: ['synthesizer'], file: 'items/R01.md' },
+      { id: 'F01', kind: 'frame', title: '5-phase scoping workflow', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], directionHints: [], file: 'items/F01.md' },
+      { id: 'F02', kind: 'frame', title: 'ratio-check', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], directionHints: [], file: 'items/F02.md' },
+      { id: 'T01', kind: 'term', title: '配置比重提升', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], directionHints: [], file: 'items/T01.md' },
+      { id: 'R01', kind: 'redFlag', title: '個股 ticker + 方向性動詞 — 禁', sourceSlug: 'skill-financial-analyst', agents: ['synthesizer'], directionHints: [], file: 'items/R01.md' },
     ])
+  })
+
+  it('summary.json 記走向暗示的條數、哪幾條與理由，每份候選記被排除的條數', async () => {
+    const result = await runCompile({
+      runDir,
+      specsDir: SPECS_DIR,
+      detectDirectionHints: f => (f.name === 'ratio-check' ? ['「見頂」：x'] : []),
+    })
+    const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
+    expect(summary.directionHints).toEqual({ count: 1, items: [{ id: 'F02', title: 'ratio-check', reasons: ['「見頂」：x'] }] })
+    expect(summary.candidates.map((c: { directionHintFrames: number }) => c.directionHintFrames)).toEqual([1, 1])
+    expect(summary.items[1].directionHints).toEqual(['「見頂」：x'])
+  })
+
+  it('沒有走向暗示時 summary.json 記 0 條', async () => {
+    const result = await runCompile({ runDir, specsDir: SPECS_DIR })
+    const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
+    expect(summary.directionHints).toEqual({ count: 0, items: [] })
   })
 
   it('重跑時先清掉 compiled 下的舊檔，不留已不存在的候選', async () => {
