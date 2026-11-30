@@ -37,6 +37,31 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
 
+      # 釘版的 release binary，以 sha256 驗證，不裝成 npm 依賴
+      - name: Install CI tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-tools/bin"
+          cd "$RUNNER_TEMP/ci-tools"
+          curl -fsSL -o zizmor.tar.gz https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          echo "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b  zizmor.tar.gz" | sha256sum -c -
+          curl -fsSL -o ripgrep.tar.gz https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz
+          echo "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c  ripgrep.tar.gz" | sha256sum -c -
+          mkdir extracted
+          tar -xzf zizmor.tar.gz -C extracted
+          tar -xzf ripgrep.tar.gz -C extracted
+          find extracted -type f \( -name zizmor -o -name rg \) -exec install -m 755 {} bin/ \;
+          echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
+
+      - name: Audit workflows
+        run: zizmor --offline .github/workflows
+
+      # rg 結束碼：0 有命中、1 無命中、2 執行錯誤；只有 1 算通過。
+      - name: Check emoji
+        run: |
+          status=0
+          rg -n '\p{Emoji_Presentation}|\x{FE0F}' src scripts || status=$?
+          test "$status" -eq 1
+
       - name: Check docs
         run: python3 tools/agents-guideline/check_docs.py --repo .
 
