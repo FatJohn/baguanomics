@@ -80,15 +80,17 @@ describe('runCompile', () => {
   })
 
   it('summary.json 記走向暗示的條數、哪幾條與理由，每份候選記被排除的條數', async () => {
-    const result = await runCompile({
-      runDir,
-      specsDir: SPECS_DIR,
-      detectDirectionHints: f => (f.name === 'ratio-check' ? ['「見頂」：x'] : []),
-    })
+    const draftPath = join(runDir, 'merged-analyzer-prompt-draft.json')
+    const draft = JSON.parse(readFileSync(draftPath, 'utf8'))
+    draft.frames[0].items[1].frame.description = '價格仍在上漲時也可能已有見頂風險。'
+    writeFileSync(draftPath, JSON.stringify(draft), 'utf8')
+    const result = await runCompile({ runDir, specsDir: SPECS_DIR })
     const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
-    expect(summary.directionHints).toEqual({ count: 1, items: [{ id: 'F02', title: 'ratio-check', reasons: ['「見頂」：x'] }] })
+    const reasons = ['「見頂」：價格仍在上漲時也可能已有見頂風險。']
+    expect(summary.directionHints).toEqual({ count: 1, items: [{ id: 'F02', title: 'ratio-check', reasons }] })
     expect(summary.candidates.map((c: { directionHintFrames: number }) => c.directionHintFrames)).toEqual([1, 1])
-    expect(summary.items[1].directionHints).toEqual(['「見頂」：x'])
+    expect(summary.items[1].directionHints).toEqual(reasons)
+    expect(result.candidates.some(c => c.candidate.includes('見頂'))).toBe(false)
   })
 
   it('沒有走向暗示時 summary.json 記 0 條', async () => {

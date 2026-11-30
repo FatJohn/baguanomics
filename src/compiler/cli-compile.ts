@@ -1,11 +1,11 @@
 import type { CompiledCandidate } from './compiler.js'
 import type { CandidateItem } from './items.js'
-import type { DirectionHintDetector } from './research-block.js'
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises'
 import { join, resolve } from 'node:path'
 import { loadSpecs } from '../spec/load-specs.js'
 import { MergedDraftSchema } from '../types.js'
 import { compileCandidates } from './compiler.js'
+import { detectDirectionHints } from './direction-hint.js'
 import { buildItems, itemPath, renderItemFile, renderItemsTable } from './items.js'
 
 export interface RunCompileParams {
@@ -13,8 +13,6 @@ export interface RunCompileParams {
   runDir: string
   /** suanomics 的 docs/prompt-specs 目錄 */
   specsDir: string
-  /** 判定框架是否暗示價格走向；沒給時不標記任何框架。 */
-  detectDirectionHints?: DirectionHintDetector
 }
 
 export interface RunCompileResult {
@@ -41,7 +39,7 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
   const draftPath = resolve(p.runDir, 'merged-analyzer-prompt-draft.json')
   const draft = MergedDraftSchema.parse(JSON.parse(await readFile(draftPath, 'utf8')))
   const specs = await loadSpecs(resolve(p.specsDir))
-  const candidates = compileCandidates(specs, draft, p.detectDirectionHints)
+  const candidates = compileCandidates(specs, draft, detectDirectionHints)
 
   const outDir = resolve(p.runDir, 'compiled')
   // 每次重建：agent 改名或改成 none 後，舊候選留著會被當成這次的結果。
@@ -57,7 +55,7 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
     await writeFile(diffPath, c.diff, 'utf8')
     writtenPaths.push(candidatePath, diffPath)
   }
-  const items = buildItems(specs, draft, p.detectDirectionHints)
+  const items = buildItems(specs, draft, detectDirectionHints)
   const hinted = items.filter(i => i.directionHints.length > 0)
   writtenPaths.push(...await writeItems(outDir, items))
   const summaryPath = join(outDir, 'summary.json')
