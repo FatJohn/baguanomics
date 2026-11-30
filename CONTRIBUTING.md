@@ -3,15 +3,15 @@
 讀者：要提交程式碼或文件的貢獻者（人與 AI coding agent）
 型別：流程
 
-一個改動從開分支到合併走五步：開 issue、開分支、小步 commit、本機跑完檢查後開 PR 進 `main`、由維護者合併。本 repo 沒有 CI，檢查都在本機跑。程式碼規則見 [程式碼規則](docs/rules/coding.md)。
+一個改動從開分支到合併走五步：開 issue、開分支、小步 commit、開 PR 進 `main`、CI 綠燈後由維護者合併。程式碼規則見 [程式碼規則](docs/rules/coding.md)。
 
 ## 流程
 
 1. 先有 issue。改動範圍、驗收條件寫在 issue 裡；要換 Tech Stack 或碰設計依據〈不做的事〉的項目，先在 issue 討論。
 2. 先 `git fetch`，再從 `origin/main` 開分支。
 3. 小而頻繁地 commit，structural 與 behavioral 分開（見〈Commit〉）。
-4. 跑〈檢查〉的四條指令，全部以 0 結束。
-5. push 分支、開 PR 進 `main`，說明寫清楚改了什麼、怎麼驗的（附第 4 步的輸出摘要）、關聯的 issue。維護者 review 後合併，agent 不自行 merge。
+4. 本機跑〈檢查〉的指令，先排掉會讓 CI 紅的問題。
+5. push 分支、開 PR 進 `main`，說明寫清楚改了什麼、怎麼驗的、關聯的 issue。CI 的 `ci` 與 `gitleaks` 兩個 check 都綠，維護者 review 後合併，agent 不自行 merge。
 
 ## Commit
 
@@ -40,7 +40,7 @@ pre-commit hook 跑 gitleaks 擋金鑰，要先裝好 gitleaks（macOS：`brew i
 
 ## 檢查
 
-哪些改動要先寫測試、哪些可以先做再補，見 [程式碼規則的〈開發紀律〉](docs/rules/coding.md#開發紀律)。開 PR 前跑：
+哪些改動要先寫測試、哪些可以先做再補，見 [程式碼規則的〈開發紀律〉](docs/rules/coding.md#開發紀律)。每個 PR 與 `main` 的 push 會跑兩個 check。`ci`（`.github/workflows/ci.yml`）跑下面四條、〈文件〉的兩條、zizmor、workflow 寫入權限與 emoji 檢查。`gitleaks`（`.github/workflows/security.yml`）掃整段 git history。`main` 的 ruleset 要求兩者通過才能合併，進 `main` 的 commit 要簽章。開 PR 前在本機先跑：
 
 ```bash
 pnpm lint

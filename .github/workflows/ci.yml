@@ -1,0 +1,90 @@
+name: CI
+
+# 程式碼與文件的驗證 gate。測試不呼叫真的 LLM，這裡也不跑 distill，所以不需要任何 API key。
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # job id `ci` 是 `main` ruleset 的 required status check 名稱；改名或刪掉前先改 ruleset，
+  # 否則進 `main` 的 PR 會一直等不到這個 check。
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pnpm 版本取自 package.json 的 packageManager 欄位
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      # 釘版的 release binary，以 sha256 驗證，不裝成 npm 依賴
+      - name: Install CI tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/ci-tools/bin"
+          cd "$RUNNER_TEMP/ci-tools"
+          curl -fsSL -o zizmor.tar.gz https://github.com/zizmorcore/zizmor/releases/download/v1.32.0/zizmor-x86_64-unknown-linux-gnu.tar.gz
+          echo "bb110cc765eca9cd7efb2e284a956be5974c60027b0970f16397d86208a9957b  zizmor.tar.gz" | sha256sum -c -
+          curl -fsSL -o ripgrep.tar.gz https://github.com/BurntSushi/ripgrep/releases/download/15.2.0/ripgrep-15.2.0-x86_64-unknown-linux-musl.tar.gz
+          echo "33e15bcf1624b25cdd2a55813a47a2f95dbe126268203e76aa6a585d1e7b149c  ripgrep.tar.gz" | sha256sum -c -
+          mkdir extracted
+          tar -xzf zizmor.tar.gz -C extracted
+          tar -xzf ripgrep.tar.gz -C extracted
+          find extracted -type f \( -name zizmor -o -name rg \) -exec install -m 755 {} bin/ \;
+          echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
+
+      # 預設 persona 只抓沒宣告 permissions；auditor 加 medium 以上才會擋 write-all 與 workflow 層的寫入權限
+      - name: Audit workflows
+        run: zizmor --offline --persona=auditor --min-severity=medium .github/workflows
+
+      # zizmor 不擋 job 層的寫入權限；本 repo 的 workflow 都不需要寫入，一律擋。
+      # rg 結束碼：0 有命中、1 無命中、2 執行錯誤；只有 1 算通過（下同）。
+      - name: Check workflow permissions
+        run: |
+          status=0
+          rg -n '^\s*permissions:\s*write-all|^\s*[a-z-]+:\s*write\s*(#.*)?$' .github/workflows || status=$?
+          test "$status" -eq 1
+
+      # Extended_Pictographic 涵蓋不帶 U+FE0F 的文字預設 emoji（如 U+2764）；--hidden 連隱藏檔一起掃
+      - name: Check emoji
+        run: |
+          status=0
+          rg -n --hidden '\p{Extended_Pictographic}|\x{FE0F}' src scripts || status=$?
+          test "$status" -eq 1
+
+      - name: Check docs
+        run: python3 tools/agents-guideline/check_docs.py --repo .
+
+      - name: Check rules index
+        run: python3 tools/agents-guideline/rules_index.py --repo . --config docs/rules/agent-rules.conf --check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm type-check
+
+      - name: Test
+        run: pnpm test
+
+      - name: Knip
+        run: pnpm knip

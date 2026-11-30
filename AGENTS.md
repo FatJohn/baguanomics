@@ -17,6 +17,8 @@ pnpm lint         # ESLint
 pnpm type-check   # tsc --noEmit
 pnpm test         # vitest，不呼叫真的 LLM
 pnpm knip         # 未使用的檔案、export 與依賴
+python3 tools/agents-guideline/check_docs.py --repo .   # 長存文件
+python3 tools/agents-guideline/rules_index.py --repo . --config docs/rules/agent-rules.conf --check   # 規則清單同步
 
 # 不花錢：只印估算的呼叫數與尖峰並行
 pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url '<YouTube 影片網址>' --dry-run
@@ -24,7 +26,7 @@ pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url '<YouTube 影片
 pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
 ```
 
-本 repo 沒有 CI，上面四條檢查要在開 PR 前自己跑。不帶 `--dry-run` 的 `pnpm distill` 會花 LLM 費用，規則見下方〈LLM 與花費〉。
+CI（`.github/workflows/ci.yml`）在每個 PR 與 `main` 的 push 跑上面六條檢查與〈機械守門〉列的其他 CI 檢查。CI 不跑 distill，不需要 LLM 的 API key。不帶 `--dry-run` 的 `pnpm distill` 會花 LLM 費用，規則見下方〈LLM 與花費〉。
 
 ## Tech Stack（已鎖定，要換先開 issue）
 
@@ -49,16 +51,20 @@ pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
 | 守什麼 | 工具 |
 |---|---|
 | commit message：Conventional Commits、type 限 `feat`／`fix`／`refactor`／`chore`／`docs`／`test`／`build`／`ci`、標題上限 72 字元、必須含 `[STRUCTURAL]` 或 `[BEHAVIORAL]` | husky commit-msg 跑 commitlint（`commitlint.config.js`） |
-| 金鑰不進 repo | husky pre-commit 跑 gitleaks |
+| 金鑰不進 repo | husky pre-commit 與 CI 各跑 gitleaks |
 | 單檔 300 行（不含空行與註解，測試檔除外） | ESLint `max-lines` error |
 | 不用 `any`、不用非空斷言 `!`，型別 import 用 `import type` | ESLint `ts/no-explicit-any`、`ts/no-non-null-assertion`、`ts/consistent-type-imports` |
 | 不 import `@anthropic-ai/sdk`、`@google/genai`、`openai`，也不 import `ai` 的 `generateObject`（只涵蓋靜態 import） | ESLint `no-restricted-imports` |
 | `strict`、`noUncheckedIndexedAccess`、`exactOptionalPropertyTypes` | `tsconfig.json`，`pnpm type-check` |
 | `BAGUANOMICS_MODEL` 指定的 model 在 `MODEL_PRICING` 要有價格 | `src/llm.ts` 的 `resolveModel` 執行時丟錯 |
 | 改了 `src/sources/yt-transcript/prompts.ts` 而沒重產 baseline fixture | `pnpm test`（`prompts.test.ts`）；重產指令 `pnpm exec tsx scripts/regen-prompts-baseline.ts` |
-| 長存文件通過 `check_docs.py`，本檔規則清單與 `docs/rules/coding.md` 同步 | `python3 tools/agents-guideline/check_docs.py --repo .`、`python3 tools/agents-guideline/rules_index.py --repo . --config docs/rules/agent-rules.conf --check` |
+| lint、type-check、測試、knip 全部通過 | CI `Lint`、`Type check`、`Test`、`Knip` |
+| workflow 的 action 釘 commit SHA、`permissions` 只給讀取、不用 `pull_request_target`（job 層的寫入權限只涵蓋值不加引號的區塊寫法） | CI `Audit workflows`（zizmor）、`Check workflow permissions` |
+| `src/`、`scripts/`（含隱藏檔）不放 emoji 與 pictographic 符號（`\p{Extended_Pictographic}`、U+FE0F） | CI `Check emoji` |
+| 長存文件通過 `check_docs.py`，本檔規則清單與 `docs/rules/coding.md` 同步 | CI `Check docs`、`Check rules index`（`tools/agents-guideline/`） |
+| `main` 要走 PR、`ci` 與 `gitleaks` 兩個 check 通過、commit 要簽章、禁 force push 與刪除 | GitHub ruleset |
 
-ESLint、tsc、vitest 與文件檢查只在手動執行時生效；husky 的兩個 hook 在每次 commit 自動跑。
+CI 的檢查在 PR 與 `main` 的 push 自動跑，本機要先看結果時手動執行；husky 的兩個 hook 在每次 commit 自動跑。
 
 ## 規則
 
@@ -71,7 +77,6 @@ ESLint、tsc、vitest 與文件檢查只在手動執行時生效；husky 的兩�
 **開發紀律**
 - 新增或修改 Zod schema、prompt builder、規格檔解析、合規過濾、合併去重、花費估算與上限或任何純函式時，先寫會紅的測試再寫實作（HIGH）
 - 改 `src/cli/` 的參數解析與入口接線時可以先做再補測試，但 PR 說明要附手動跑過的指令與輸出（MEDIUM）
-- 開 PR 前在本機跑 `pnpm lint`、`pnpm type-check`、`pnpm test`、`pnpm knip` 四條，全部以 0 結束，輸出摘要貼進 PR 說明（HIGH）
 - 同一個 commit 不同時含 structural 變更（改名、搬檔、抽函式等不改行為的整理）與 behavioral 變更（改行為）；兩者都要時先 commit structural、跑測試確認沒壞，再 commit behavioral（HIGH）
 - 從 suanomics 或其他 repo 搬檔時，第一個 commit 原樣搬並標 `[STRUCTURAL]`，改寫放在之後的 commit；搬進 `src/` 的檔在檔頭註解寫出來源路徑（HIGH）
 - 不用 `--no-verify` 或任何方式跳過 husky 的 pre-commit 與 commit-msg hook；hook 擋下時修正內容再 commit（CRITICAL）

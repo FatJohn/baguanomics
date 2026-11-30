@@ -15,10 +15,6 @@
 
 入口接線的行為要真的從命令列跑才看得出來。能不花錢驗的用 `--dry-run`；手動跑過的證據放在 PR 說明，讓 reviewer 能重跑。
 
-### 開 PR 前在本機跑 `pnpm lint`、`pnpm type-check`、`pnpm test`、`pnpm knip` 四條，全部以 0 結束，輸出摘要貼進 PR 說明（HIGH）
-
-本 repo 沒有 CI，husky 只在 commit 時檢查 commit message 與金鑰；lint、型別與測試沒有人替你跑，PR 上的證據就是這四條的輸出。
-
 ### 同一個 commit 不同時含 structural 變更（改名、搬檔、抽函式等不改行為的整理）與 behavioral 變更（改行為）；兩者都要時先 commit structural、跑測試確認沒壞，再 commit behavioral（HIGH）
 
 分開 commit，review 時才能把「沒改行為」的部分快速看過、把注意力留給行為變更；出問題時也能單獨 revert。commit message 的 `[STRUCTURAL]`／`[BEHAVIORAL]` tag 由 commitlint 強制，但 tag 與內容是否相符只能靠人判斷。
@@ -41,7 +37,7 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 ### agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
 
-合併時機與方式由維護者決定。`main` 沒有 branch protection，直接 push 與 merge 按鈕都擋不住有權限的 agent，只能靠本條。
+合併時機與方式由維護者決定；`main` 的 ruleset 要求走 PR，直接 push 會被擋，但 merge 按鈕擋不住有權限的 agent。
 
 ## 與 suanomics 的邊界
 
