@@ -1,0 +1,56 @@
+name: CI
+
+# 程式碼與文件的驗證 gate。測試不呼叫真的 LLM，這裡也不跑 distill，所以不需要任何 API key。
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  # job id `ci` 是 `main` ruleset 的 required status check 名稱；改名或刪掉前先改 ruleset，
+  # 否則進 `main` 的 PR 會一直等不到這個 check。
+  ci:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # pnpm 版本取自 package.json 的 packageManager 欄位
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Check docs
+        run: python3 tools/agents-guideline/check_docs.py --repo .
+
+      - name: Check rules index
+        run: python3 tools/agents-guideline/rules_index.py --repo . --config docs/rules/agent-rules.conf --check
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Type check
+        run: pnpm type-check
+
+      - name: Test
+        run: pnpm test
+
+      - name: Knip
+        run: pnpm knip
