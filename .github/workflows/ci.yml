@@ -52,14 +52,23 @@ jobs:
           find extracted -type f \( -name zizmor -o -name rg \) -exec install -m 755 {} bin/ \;
           echo "$RUNNER_TEMP/ci-tools/bin" >> "$GITHUB_PATH"
 
+      # 預設 persona 只抓沒宣告 permissions；auditor 加 medium 以上才會擋 write-all 與 workflow 層的寫入權限
       - name: Audit workflows
-        run: zizmor --offline .github/workflows
+        run: zizmor --offline --persona=auditor --min-severity=medium .github/workflows
 
-      # rg 結束碼：0 有命中、1 無命中、2 執行錯誤；只有 1 算通過。
+      # zizmor 不擋 job 層的寫入權限；本 repo 的 workflow 都不需要寫入，一律擋。
+      # rg 結束碼：0 有命中、1 無命中、2 執行錯誤；只有 1 算通過（下同）。
+      - name: Check workflow permissions
+        run: |
+          status=0
+          rg -n '^\s*permissions:\s*write-all|^\s*[a-z-]+:\s*write\s*(#.*)?$' .github/workflows || status=$?
+          test "$status" -eq 1
+
+      # Extended_Pictographic 涵蓋不帶 U+FE0F 的文字預設 emoji（如 U+2764）；--hidden 連隱藏檔一起掃
       - name: Check emoji
         run: |
           status=0
-          rg -n '\p{Emoji_Presentation}|\x{FE0F}' src scripts || status=$?
+          rg -n --hidden '\p{Extended_Pictographic}|\x{FE0F}' src scripts || status=$?
           test "$status" -eq 1
 
       - name: Check docs
