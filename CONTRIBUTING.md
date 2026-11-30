@@ -40,7 +40,7 @@ pre-commit hook 跑 gitleaks 擋金鑰，要先裝好 gitleaks（macOS：`brew i
 
 ## 檢查
 
-哪些改動要先寫測試、哪些可以先做再補，見 [程式碼規則的〈開發紀律〉](docs/rules/coding.md#開發紀律)。每個 PR 與 `main` 的 push 會跑兩個 check。`ci`（`.github/workflows/ci.yml`）跑下面四條、〈文件〉的兩條、zizmor 與 emoji 檢查。`gitleaks`（`.github/workflows/security.yml`）掃整段 git history。`main` 的 ruleset 要求兩者通過才能合併，進 `main` 的 commit 要簽章。開 PR 前在本機先跑：
+哪些改動要先寫測試、哪些可以先做再補，見 [程式碼規則的〈開發紀律〉](docs/rules/coding.md#開發紀律)。每個 PR 與 `main` 的 push 會跑兩個 check。`ci`（`.github/workflows/ci.yml`）跑下面四條、〈文件〉的兩條、zizmor、workflow 寫入權限與 emoji 檢查。`gitleaks`（`.github/workflows/security.yml`）掃整段 git history。`main` 的 ruleset 要求兩者通過才能合併，進 `main` 的 commit 要簽章。開 PR 前在本機先跑：
 
 ```bash
 pnpm lint
