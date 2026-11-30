@@ -14,7 +14,7 @@ baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分�
 | 約束 | 內容 |
 |---|---|
 | 介面是檔案 | 與 suanomics 之間沒有 package 依賴；輸入是 suanomics 產生的規格檔，輸出是本 repo 自己目錄下的候選與 diff |
-| 人決定併入 | 工具只產候選，不改 suanomics；要不要採用由人看 diff 決定 |
+| 人決定併入 | 工具只產候選，不改 suanomics；要不要採用由人在項目總表上逐條決定 |
 | 合規 | 投信投顧法禁用語來自規格檔；沒有禁用語清單時 distill 拒絕執行，帶禁用語的框架與術語不進候選 |
 | 花費 | 開跑前估算呼叫數與尖峰並行，執行中累計花費達上限就停 |
 
@@ -32,8 +32,8 @@ flowchart LR
   D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
   RUN --> C["pnpm compile"]
   SPEC -->|現行 prompt、frame-style、禁用語、贅詞| C
-  C --> OUT["compiled/<br/>candidates、diffs、summary.json"]
-  OUT --> H["人看 diff，決定是否併入 suanomics"]
+  C --> OUT["compiled/<br/>items、candidates、diffs、summary.json"]
+  OUT --> H["人在項目總表上逐條決定是否併入 suanomics"]
 ```
 
 | 部分 | 職責 | 位置 |
@@ -44,7 +44,7 @@ flowchart LR
 | distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上、框架出處的網址由程式對照，不讓 LLM 產生 | `src/distillers/` |
 | merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
 | 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
-| compile CLI | 規格檔乘上 draft，產出每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
+| compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
 | LLM 呼叫層 | 唯一的 LLM 入口、記帳與花費上限 | `src/llm.ts` |
 | 搬來的程式 | 從 suanomics 複製的合規 helper 與批次門檻，檔頭註解記來源路徑 | `src/vendor/` |
 
@@ -104,7 +104,7 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 |---|---|
 | distill 開頭 | 各規格檔的禁用語取聯集；聯集為空就丟錯，不在沒有合規清單的情況下跑 |
 | consolidator | 彙整稿命中禁用語或「個股加方向詞」組合時，下一次嘗試只要求改寫命中的句子，不整份重寫；重試用完仍命中就失敗 |
-| compile | 帶禁用語或個股方向組合的框架與術語整條丟掉，丟掉的數量記在 `summary.json`；規格檔列為抽象評價贅詞的詞不當術語推薦 |
+| compile | 帶禁用語或個股方向組合的框架與術語整條丟掉，丟掉的數量記在 `summary.json`；規格檔列為抽象評價贅詞的詞不當術語推薦。項目的適用 agent 只列沒擋下它的 agent，每個 agent 都擋下的不出項目 |
 
 lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘述是 consolidator 的工作。紅線（redFlags）本身是「不得這樣寫」的規則，會引用禁用語，所以 compile 不過濾它。
 

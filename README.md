@@ -57,7 +57,9 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 | `run-log.jsonl` | YouTube 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
 | `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段，每條框架附出處連結 |
 | `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
-| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數與出處不明的框架數（`unsourcedFrames`） |
+| `compiled/items.md` | 項目總表：每條框架（`F01`…）與每個用詞（`T01`…）一行，列來源 slug、適用 agent，留空的決定欄 |
+| `compiled/items/<編號>.md` | 單一項目的全文：框架含出處、whenToApply、description、questions；用詞含避免用詞與理由 |
+| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數、出處不明的框架數（`unsourcedFrames`），與每個項目的編號、類型、來源、適用 agent、檔案（`items`） |
 
 ## 開發
 
