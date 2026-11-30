@@ -1,0 +1,141 @@
+import type { LoadedSpec } from '../spec/load-specs.js'
+import type { MergedDraft } from '../types.js'
+import { readFileSync } from 'node:fs'
+import { dirname, resolve } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { describe, expect, it } from 'vitest'
+import { MergedDraftSchema } from '../types.js'
+import { buildItems, renderItemFile, renderItemsTable } from './items.js'
+
+const here = dirname(fileURLToPath(import.meta.url))
+const baseDraft = MergedDraftSchema.parse(JSON.parse(
+  readFileSync(resolve(here, '__fixtures__/sample-merged-draft.json'), 'utf-8'),
+))
+
+function spec(agent: string, over: Partial<LoadedSpec> = {}): LoadedSpec {
+  return {
+    agent,
+    path: `/specs/${agent}.md`,
+    frameStyle: 'analyst',
+    prompts: [{ name: 'P', text: 'x' }],
+    forbiddenPhrases: ['建議買'],
+    garnishTerms: [],
+    ...over,
+  }
+}
+
+function withFrame(draft: MergedDraft, index: number, over: Partial<MergedDraft['frames'][number]['items'][number]['frame']>): MergedDraft {
+  const clone = structuredClone(draft)
+  const item = clone.frames[0]?.items[index]
+  if (item)
+    Object.assign(item.frame, over)
+  return clone
+}
+
+const twoAgents = [spec('analyst-tier1'), spec('synthesizer', { frameStyle: 'synthesizer' })]
+
+describe('buildItems', () => {
+  it('每條框架與每個用詞各一個項目，依序編號，帶來源 slug 與適用 agent', () => {
+    const items = buildItems(twoAgents, baseDraft)
+    expect(items.map(i => [i.id, i.kind, i.title, i.sourceSlug, i.agents])).toEqual([
+      ['F01', 'frame', '5-phase scoping workflow', 'skill-financial-analyst', ['analyst-tier1', 'synthesizer']],
+      ['F02', 'frame', 'ratio-check', 'skill-financial-analyst', ['analyst-tier1', 'synthesizer']],
+      ['T01', 'term', '配置比重提升', 'skill-financial-analyst', ['analyst-tier1', 'synthesizer']],
+    ])
+  })
+
+  it('同一條框架適用多個 agent 時只出一個項目', () => {
+    const items = buildItems([...twoAgents, spec('decomposer', { frameStyle: 'decomposer' })], baseDraft)
+    expect(items.filter(i => i.title === 'ratio-check')).toHaveLength(1)
+  })
+
+  it('框架本文含出處、whenToApply、description 與 questions', () => {
+    const draft = withFrame(baseDraft, 0, { citedSource: '美國勞工統計局' })
+    const [f01] = buildItems(twoAgents, draft)
+    expect(f01?.body).toEqual([
+      '出處：https://raw.githubusercontent.com/o/r/main/SKILL.md',
+      '數字來源：美國勞工統計局',
+      '**whenToApply**: 央行政策改變時',
+      'description: 5 階段拆解政策衝擊範圍',
+      'questions:',
+      '  - 政策改變的 horizon 是 short-term 還是 structural？',
+      '  - 哪些 sector 直接受衝擊？',
+    ].join('\n'))
+  })
+
+  it('用詞本文含建議用詞、避免用詞與理由', () => {
+    const term = buildItems(twoAgents, baseDraft).find(i => i.kind === 'term')
+    expect(term?.body).toBe('建議用詞：配置比重提升\n避免：增持、加碼\n理由：投信投顧法')
+  })
+
+  it('只被某個 agent 的禁用語擋下時，適用 agent 不含它', () => {
+    const draft = withFrame(baseDraft, 0, { description: '遇到升息就保證獲利' })
+    const specs = [spec('analyst-tier1'), spec('synthesizer', { forbiddenPhrases: ['保證獲利'] })]
+    expect(buildItems(specs, draft)[0]?.agents).toEqual(['analyst-tier1'])
+  })
+
+  it('每個 agent 都擋下的框架與用詞不出項目，編號不留空號', () => {
+    const draft = withFrame(baseDraft, 0, { description: '遇到升息就建議買' })
+    draft.vocabulary.push({ id: 'v2', sourceSlug: 's', entry: { id: 'v2', preferred: '建議買進', avoid: [], reason: 'r' } })
+    const items = buildItems(twoAgents, draft)
+    expect(items.map(i => [i.id, i.title])).toEqual([['F01', 'ratio-check'], ['T01', '配置比重提升']])
+  })
+
+  it('規格檔列為抽象評價贅詞的用詞，對該 agent 不算適用', () => {
+    const specs = [spec('analyst-tier1', { garnishTerms: ['配置比重提升'] }), spec('synthesizer')]
+    expect(buildItems(specs, baseDraft).find(i => i.kind === 'term')?.agents).toEqual(['synthesizer'])
+  })
+
+  it('frame-style 為 none 或沒有現行 prompt 的 agent 不列為適用', () => {
+    const specs = [spec('analyst-tier1'), spec('news-classifier', { frameStyle: 'none' }), spec('empty', { prompts: [] })]
+    expect(buildItems(specs, baseDraft).every(i => i.agents.join() === 'analyst-tier1')).toBe(true)
+  })
+
+  it('項目超過 99 條時編號位數跟著加寬', () => {
+    const draft = structuredClone(baseDraft)
+    const template = draft.frames[0]?.items[0]
+    if (!template)
+      throw new Error('fixture 少了框架')
+    draft.frames = [{ groupKey: 'g', items: Array.from({ length: 100 }, (_, i) => ({ ...template, id: `f${i}` })) }]
+    const ids = buildItems(twoAgents, draft).filter(i => i.kind === 'frame').map(i => i.id)
+    expect([ids[0], ids[99]]).toEqual(['F001', 'F100'])
+  })
+})
+
+describe('renderItemFile', () => {
+  it('單一項目檔有編號標題、來源 slug、適用 agent 與本文', () => {
+    const [f01] = buildItems(twoAgents, baseDraft)
+    if (!f01)
+      throw new Error('沒有項目')
+    expect(renderItemFile(f01)).toBe([
+      '# F01 5-phase scoping workflow',
+      '',
+      '- 類型：分析框架',
+      '- 來源：skill-financial-analyst',
+      '- 適用 agent：analyst-tier1、synthesizer',
+      '',
+      f01.body,
+      '',
+    ].join('\n'))
+  })
+})
+
+describe('renderItemsTable', () => {
+  it('總表一行一項，留空的決定欄，列出可填的三種決定', () => {
+    const table = renderItemsTable(buildItems(twoAgents, baseDraft))
+    expect(table).toContain('決定欄填：採用／改寫後採用／不採用')
+    expect(table).toContain('| 編號 | 類型 | 項目 | 來源 | 適用 agent | 決定 |')
+    expect(table).toContain('| [F01](items/F01.md) | 框架 | 5-phase scoping workflow | skill-financial-analyst | analyst-tier1、synthesizer |  |')
+    expect(table).toContain('| [T01](items/T01.md) | 用詞 | 配置比重提升 | skill-financial-analyst | analyst-tier1、synthesizer |  |')
+    expect(table.split('\n').filter(l => l.startsWith('| ['))).toHaveLength(3)
+  })
+
+  it('項目名稱裡的直線與換行不弄壞表格', () => {
+    const items = buildItems(twoAgents, withFrame(baseDraft, 0, { name: 'A|B\nC' }))
+    expect(renderItemsTable(items)).toContain('| [F01](items/F01.md) | 框架 | A\\|B C |')
+  })
+
+  it('沒有項目時說明沒有可審的項目', () => {
+    expect(renderItemsTable([])).toContain('這次 compile 沒有產出任何項目')
+  })
+})

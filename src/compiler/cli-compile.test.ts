@@ -28,6 +28,10 @@ describe('runCompile', () => {
       join(runDir, 'compiled/diffs/analyst-tier1.ANALYST_TIER1_SYSTEM.diff'),
       join(runDir, 'compiled/candidates/synthesizer.SYNTHESIZER_SYSTEM.txt'),
       join(runDir, 'compiled/diffs/synthesizer.SYNTHESIZER_SYSTEM.diff'),
+      join(runDir, 'compiled/items/F01.md'),
+      join(runDir, 'compiled/items/F02.md'),
+      join(runDir, 'compiled/items/T01.md'),
+      join(runDir, 'compiled/items.md'),
       join(runDir, 'compiled/summary.json'),
     ])
     for (const p of result.writtenPaths) expect(existsSync(p)).toBe(true)
@@ -53,12 +57,36 @@ describe('runCompile', () => {
     expect(summary.candidates.map((c: { unsourcedFrames: number }) => c.unsourcedFrames)).toEqual([1, 1])
   })
 
+  it('寫出項目總表與每個項目一檔，總表連到的檔案都存在', async () => {
+    const result = await runCompile({ runDir, specsDir: SPECS_DIR })
+    const table = readFileSync(join(result.outDir, 'items.md'), 'utf8')
+    const links = [...table.matchAll(/\]\((items\/[^)]+)\)/g)].map(m => m[1] ?? '')
+    expect(links).toEqual(['items/F01.md', 'items/F02.md', 'items/T01.md'])
+    for (const l of links) expect(existsSync(join(result.outDir, l))).toBe(true)
+    expect(readFileSync(join(result.outDir, 'items/F01.md'), 'utf8')).toContain('- 適用 agent：analyst-tier1、synthesizer')
+  })
+
+  it('summary.json 列出每個項目的編號、類型、來源、適用 agent 與檔案', async () => {
+    const result = await runCompile({ runDir, specsDir: SPECS_DIR })
+    const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
+    expect(summary.itemsTable).toBe('items.md')
+    expect(summary.items).toEqual([
+      { id: 'F01', kind: 'frame', title: '5-phase scoping workflow', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/F01.md' },
+      { id: 'F02', kind: 'frame', title: 'ratio-check', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/F02.md' },
+      { id: 'T01', kind: 'term', title: '配置比重提升', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/T01.md' },
+    ])
+  })
+
   it('重跑時先清掉 compiled 下的舊檔，不留已不存在的候選', async () => {
     const stale = join(runDir, 'compiled/candidates/old-agent.OLD_PROMPT.txt')
     mkdirSync(dirname(stale), { recursive: true })
     writeFileSync(stale, 'stale', 'utf8')
+    const staleItem = join(runDir, 'compiled/items/F99.md')
+    mkdirSync(dirname(staleItem), { recursive: true })
+    writeFileSync(staleItem, 'stale', 'utf8')
     await runCompile({ runDir, specsDir: SPECS_DIR })
     expect(existsSync(stale)).toBe(false)
+    expect(existsSync(staleItem)).toBe(false)
   })
 
   it('run 目錄沒有 merged draft 時丟錯', async () => {
