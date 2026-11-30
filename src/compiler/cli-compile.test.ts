@@ -31,6 +31,7 @@ describe('runCompile', () => {
       join(runDir, 'compiled/items/F01.md'),
       join(runDir, 'compiled/items/F02.md'),
       join(runDir, 'compiled/items/T01.md'),
+      join(runDir, 'compiled/items/R01.md'),
       join(runDir, 'compiled/items.md'),
       join(runDir, 'compiled/summary.json'),
     ])
@@ -61,7 +62,7 @@ describe('runCompile', () => {
     const result = await runCompile({ runDir, specsDir: SPECS_DIR })
     const table = readFileSync(join(result.outDir, 'items.md'), 'utf8')
     const links = [...table.matchAll(/\]\((items\/[^)]+)\)/g)].map(m => m[1] ?? '')
-    expect(links).toEqual(['items/F01.md', 'items/F02.md', 'items/T01.md'])
+    expect(links).toEqual(['items/F01.md', 'items/F02.md', 'items/T01.md', 'items/R01.md'])
     for (const l of links) expect(existsSync(join(result.outDir, l))).toBe(true)
     expect(readFileSync(join(result.outDir, 'items/F01.md'), 'utf8')).toContain('- 適用 agent：analyst-tier1、synthesizer')
   })
@@ -74,6 +75,7 @@ describe('runCompile', () => {
       { id: 'F01', kind: 'frame', title: '5-phase scoping workflow', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/F01.md' },
       { id: 'F02', kind: 'frame', title: 'ratio-check', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/F02.md' },
       { id: 'T01', kind: 'term', title: '配置比重提升', sourceSlug: 'skill-financial-analyst', agents: ['analyst-tier1', 'synthesizer'], file: 'items/T01.md' },
+      { id: 'R01', kind: 'redFlag', title: '個股 ticker + 方向性動詞 — 禁', sourceSlug: 'skill-financial-analyst', agents: ['synthesizer'], file: 'items/R01.md' },
     ])
   })
 
