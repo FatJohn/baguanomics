@@ -46,7 +46,7 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 - 每次 LLM 呼叫記帳，累計達 `BAGUANOMICS_MAX_USD`（預設 1 美元）就在下一次呼叫前停下。檢查發生在送出前，已在並行中的呼叫（最多 9 個）仍會完成並計入，總額可能超過上限。
 - 單價表標了長輸入加價的模型，單次輸入超過門檻時帳本整筆以加價後的單價記，寧可高估。
 - run 目錄的 `llm-usage.json` 記每次呼叫的 stage、token 與花費，失敗的 run 也會寫。
-- 模型用 `BAGUANOMICS_MODEL` 指定，只能選 `src/llm.ts` 的 `MODEL_PRICING` 有單價的；不指定時用該檔的 `DEFAULT_MODEL`。
+- 模型用 `BAGUANOMICS_MODEL` 指定，只能選 `src/llm.ts` 的 `MODEL_PRICING` 有單價的；不指定時用該檔的 `DEFAULT_MODEL`。單價表每筆標了 provider，選了哪個 model 就送到哪一家，只要在 `.env` 填那一家的 API key（變數名稱列在 `.env.example`）。指定了沒有單價的 model 時丟錯，並列出可用的 model 與它的 provider。
 
 ## 輸出
 

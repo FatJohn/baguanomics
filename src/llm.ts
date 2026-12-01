@@ -1,6 +1,8 @@
 import type { z } from 'zod'
 import process from 'node:process'
 import { anthropic } from '@ai-sdk/anthropic'
+import { google } from '@ai-sdk/google'
+import { openai } from '@ai-sdk/openai'
 import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output } from 'ai'
 
 /**
@@ -15,22 +17,35 @@ const DEFAULT_MAX_OUTPUT_TOKENS = 16_000
 /** 網路錯誤與 429 由 AI SDK 自己重試的次數；預算估算用它算 HTTP 最壞值。 */
 export const LLM_SDK_MAX_RETRIES = 2
 
+// 各家 provider 套件自己從環境變數讀 API key，變數名稱列在 .env.example。
+const PROVIDERS = { anthropic, openai, google }
+
 interface ModelPrice {
+  provider: keyof typeof PROVIDERS
   input: number // USD per 1M tokens
   output: number
+  /** cache 命中與寫入的 token 以 input 單價的幾倍計；該家不收寫入費時 cacheWrite 為 0。 */
+  cacheRead: number
+  cacheWrite: number
   /** 輸入超過這個 token 數時整筆改用 longContextMultiplier 倍的單價。 */
   longContextThreshold?: number
   longContextMultiplier?: number
 }
 
-// 價格取自 suanomics apps/pipeline/src/agents/pricing.ts（PRICE_VERSION 2026-10-06）。
-// 那份註解寫 Haiku 5.5 的 prompt 超過 100K token 時單價變 5 倍；本工具餵整集逐字稿，
-// 會碰到這個長度，花費上限要照高價估，輸入與輸出都乘上倍率，寧可高估。
+// 每筆單價附官方價目頁與查價日期，換價時一起改。
+// 本工具餵整集逐字稿，會碰到長輸入加價的門檻；花費上限寧可高估，所以輸入與輸出都乘上倍率，
+// 官方各項加價倍率不同時取其中最大的。
 const MODEL_PRICING: Record<string, ModelPrice> = {
-  'claude-haiku-5-5': { input: 0.10, output: 0.50, longContextThreshold: 100_000, longContextMultiplier: 5 },
-  'claude-sonnet-5-5': { input: 2.00, output: 10.00 },
+  // https://platform.claude.com/docs/en/about-claude/pricing（2026-12-01 查）：Haiku 5.5 prompt 超過 100,000 token 時各項 5 倍；
+  // cache 寫入取 5 分鐘那檔 1.25 倍，Sonnet 5.5 cache 讀 0.05 倍。
+  'claude-haiku-5-5': { provider: 'anthropic', input: 0.10, output: 0.50, cacheRead: 0.1, cacheWrite: 1.25, longContextThreshold: 100_000, longContextMultiplier: 5 },
+  'claude-sonnet-5-5': { provider: 'anthropic', input: 2.00, output: 10.00, cacheRead: 0.05, cacheWrite: 1.25 },
+  // https://developers.openai.com/api/docs/pricing（2026-12-01 查）：輸入超過 272K token 時輸入 2 倍、輸出 1.5 倍；
+  // cache 寫入取 30 分鐘那檔 $0.125（1.25 倍）。
+  'gpt-6-luna': { provider: 'openai', input: 0.10, output: 0.50, cacheRead: 0.1, cacheWrite: 1.25, longContextThreshold: 272_000, longContextMultiplier: 2 },
+  // https://aistudio.google.com/docs/pricing（2026-12-01 查）：context caching $0.03；本工具不建立 explicit cache，沒有儲存費。
+  'gemini-3.5-flash-lite': { provider: 'google', input: 0.30, output: 2.50, cacheRead: 0.1, cacheWrite: 0 },
 }
-const CACHE_RATES = { write: 1.25, read: 0.1 }
 
 export interface LlmUsageEntry {
   stage: string
@@ -55,10 +70,14 @@ export function resetLlmUsage(): void {
   ledger.length = 0
 }
 
+function availableModels(): string {
+  return Object.entries(MODEL_PRICING).map(([id, p]) => `${id}（${p.provider}）`).join('、')
+}
+
 export function resolveModel(env: Record<string, string | undefined> = process.env): string {
   const model = env.BAGUANOMICS_MODEL || DEFAULT_MODEL
   if (!MODEL_PRICING[model])
-    throw new Error(`BAGUANOMICS_MODEL 沒有價格可估：${model}（可用：${Object.keys(MODEL_PRICING).join('、')}）`)
+    throw new Error(`BAGUANOMICS_MODEL 沒有價格可估：${model}（可用：${availableModels()}）`)
   return model
 }
 
@@ -82,14 +101,19 @@ interface SdkUsage {
   }
 }
 
-export function computeCostUsd(model: string, usage: SdkUsage): number {
+function priceOf(model: string): ModelPrice {
   const price = MODEL_PRICING[model]
   if (!price)
     throw new Error(`沒有這個 model 的價格：${model}`)
+  return price
+}
+
+export function computeCostUsd(model: string, usage: SdkUsage): number {
+  const price = priceOf(model)
   const cacheRead = usage.inputTokenDetails?.cacheReadTokens ?? 0
   const cacheWrite = usage.inputTokenDetails?.cacheWriteTokens ?? 0
   const noCache = usage.inputTokenDetails?.noCacheTokens ?? (usage.inputTokens ?? 0) - cacheRead - cacheWrite
-  const inputUnits = noCache + cacheWrite * CACHE_RATES.write + cacheRead * CACHE_RATES.read
+  const inputUnits = noCache + cacheWrite * price.cacheWrite + cacheRead * price.cacheRead
   const totalInput = usage.inputTokens ?? noCache + cacheRead + cacheWrite
   const multiplier = price.longContextThreshold !== undefined && totalInput > price.longContextThreshold
     ? price.longContextMultiplier ?? 1
@@ -126,6 +150,7 @@ export interface CallStructuredParams<T> {
 
 export async function callStructured<T>(p: CallStructuredParams<T>): Promise<T> {
   const model = resolveModel()
+  const provider = PROVIDERS[priceOf(model).provider]
   const cap = maxUsd()
   const spent = totalCostUsd()
   if (spent >= cap)
@@ -133,12 +158,14 @@ export async function callStructured<T>(p: CallStructuredParams<T>): Promise<T> 
 
   try {
     const result = await generateText({
-      model: anthropic(model),
+      model: provider(model),
       system: p.system,
       prompt: p.user,
       output: Output.object({ schema: p.schema }),
       maxOutputTokens: p.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
       maxRetries: LLM_SDK_MAX_RETRIES,
+      // OpenAI Responses API 預設在它那邊保存請求，本工具用不到對話狀態，不讓它留一份素材；其他 provider 不讀 openai 這個 key。
+      providerOptions: { openai: { store: false } },
       ...(p.timeoutMs !== undefined ? { timeout: p.timeoutMs } : {}),
     })
     record(p.stage, model, result.usage)

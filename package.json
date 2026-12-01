@@ -20,6 +20,8 @@
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.98",
+    "@ai-sdk/google": "^4.0.129",
+    "@ai-sdk/openai": "^4.0.126",
     "ai": "^7.0.164",
     "fastest-levenshtein": "^1.0.16",
     "youtube-transcript-plus": "^2.0.3",

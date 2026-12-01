@@ -9,7 +9,7 @@
 
 - Node 26 與 pnpm（版本見 `package.json` 的 `packageManager`）。
 - 本機有 suanomics 的 clone，下面以 `<suanomics>` 代表它的路徑；要用的是它的 `docs/prompt-specs/agents` 目錄。
-- 一把 LLM 的 API key，變數名稱列在 `.env.example`。
+- 一把 LLM 的 API key。`.env.example` 列出各家 provider 的變數名稱，只要填你要用的那一家。
 - 素材四選一：有字幕的 YouTube 影片網址、YouTube 頻道的直播頁網址、GitHub 上的 skill markdown、本機文字檔。
 
 ## 步驟
@@ -20,11 +20,13 @@
    pnpm install --frozen-lockfile
    ```
 
-2. 建立 `.env` 並填入 API key。
+2. 建立 `.env`，選 model 並填入它那一家的 API key。
 
    ```bash
    cp .env.example .env
    ```
+
+   `BAGUANOMICS_MODEL` 留空時用 `src/llm.ts` 的 `DEFAULT_MODEL`。要換 model 就把它設成 `src/llm.ts` 的 `MODEL_PRICING` 列出的任一個，單價表的 `provider` 欄寫著它屬於哪一家，填那一家的 key 即可；換 model 不必改程式。第 3 步輸出的 `model` 欄位會顯示實際使用的 model。各 model 的單價差很多，換之前先對照單價表；`BAGUANOMICS_MAX_USD` 的上限不會跟著 model 調整。
 
 3. 用 `--dry-run` 看估算。這一步不呼叫 LLM，只印出會跑哪些來源、每支影片抓不抓得到字幕、最壞情況的呼叫數與尖峰並行。檢查字幕會向 YouTube 逐支抓字幕，所以要連得到 YouTube；直播頁抓不到時以 1 結束，不印估算。
 
@@ -99,7 +101,7 @@
 | 有影片沒有字幕 | 開跑前列出全部沒字幕的影片，以 1 結束，沒有呼叫 LLM | 換掉這些影片，或加 `--skip-no-captions` 跳過 |
 | 檢查字幕時請求失敗 | 開跑前列出請求失敗的影片，以 1 結束，沒有呼叫 LLM；`--skip-no-captions` 不跳過這些影片 | 多半是被 YouTube 限流或網路中斷，稍後再試 |
 | 加了 `--skip-no-captions` 但全部影片都抓不到字幕 | 丟錯「沒有剩下可跑的來源」，以 1 結束，沒有呼叫 LLM | 換有字幕的影片 |
-| `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model | 改用列出的 model |
+| `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model 與它的 provider | 改用列出的 model，並在 `.env` 填那一家的 API key |
 | 規格檔格式不符 | 丟錯並指出哪個檔缺哪個段落 | 在 suanomics 重產規格檔 |
 | distill 沒給 `--url`、`--playlist`、`--skill`、`--file` 任何一個 | 印出用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 補上一個來源參數 |
 | compile 缺 `--run` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |

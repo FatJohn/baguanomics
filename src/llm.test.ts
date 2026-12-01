@@ -20,8 +20,15 @@ describe('resolveModel', () => {
     expect(resolveModel({ BAGUANOMICS_MODEL: 'claude-sonnet-5-5' })).toBe('claude-sonnet-5-5')
   })
 
-  it('沒有價格的 model 直接拒絕', () => {
+  it('只改 BAGUANOMICS_MODEL 就能切到其他 provider 的 model', () => {
+    expect(resolveModel({ BAGUANOMICS_MODEL: 'gpt-6-luna' })).toBe('gpt-6-luna')
+    expect(resolveModel({ BAGUANOMICS_MODEL: 'gemini-3.5-flash-lite' })).toBe('gemini-3.5-flash-lite')
+  })
+
+  it('沒有價格的 model 直接拒絕，並列出每個可用 model 與它的 provider', () => {
     expect(() => resolveModel({ BAGUANOMICS_MODEL: 'claude-opus-5-5' })).toThrow(/沒有價格可估/)
+    expect(() => resolveModel({ BAGUANOMICS_MODEL: 'gpt-5-mini' }))
+      .toThrow(/claude-haiku-5-5（anthropic）.*gpt-6-luna（openai）.*gemini-3\.5-flash-lite（google）/)
   })
 })
 
@@ -31,13 +38,42 @@ describe('computeCostUsd', () => {
     expect(computeCostUsd('claude-sonnet-5-5', { inputTokens: 1_000_000, outputTokens: 1_000_000 })).toBeCloseTo(12)
   })
 
-  it('cache 讀寫依倍率計價', () => {
+  it('cache 讀寫依各 model 的倍率計價：sonnet 讀 0.05 倍、寫 1.25 倍', () => {
     const cost = computeCostUsd('claude-sonnet-5-5', {
       inputTokens: 3_000_000,
       outputTokens: 0,
       inputTokenDetails: { noCacheTokens: 1_000_000, cacheReadTokens: 1_000_000, cacheWriteTokens: 1_000_000 },
     })
-    expect(cost).toBeCloseTo(2 + 0.2 + 2.5)
+    expect(cost).toBeCloseTo(2 + 0.1 + 2.5)
+  })
+
+  it('openai gpt-6-luna：cache 讀 0.1 倍、寫 1.25 倍，輸入超過 272K token 時整筆改用 2 倍單價', () => {
+    expect(computeCostUsd('gpt-6-luna', {
+      inputTokens: 200_000,
+      outputTokens: 0,
+      inputTokenDetails: { noCacheTokens: 100_000, cacheReadTokens: 50_000, cacheWriteTokens: 50_000 },
+    })).toBeCloseTo((100_000 * 0.1 + 50_000 * 0.01 + 50_000 * 0.125) / 1e6, 9)
+    expect(computeCostUsd('gpt-6-luna', { inputTokens: 272_000, outputTokens: 1000 }))
+      .toBeCloseTo((272_000 * 0.1 + 1000 * 0.5) / 1e6, 9)
+    expect(computeCostUsd('gpt-6-luna', { inputTokens: 272_001, outputTokens: 1000 }))
+      .toBeCloseTo((272_001 * 0.2 + 1000 * 1.0) / 1e6, 9)
+  })
+
+  it('haiku cache 讀 0.1 倍、寫 1.25 倍', () => {
+    expect(computeCostUsd('claude-haiku-5-5', {
+      inputTokens: 30_000,
+      outputTokens: 0,
+      inputTokenDetails: { noCacheTokens: 10_000, cacheReadTokens: 10_000, cacheWriteTokens: 10_000 },
+    })).toBeCloseTo((10_000 * 0.1 + 10_000 * 0.01 + 10_000 * 0.125) / 1e6, 9)
+  })
+
+  it('google gemini-3.5-flash-lite：cache 讀 0.1 倍，沒有長輸入加價', () => {
+    expect(computeCostUsd('gemini-3.5-flash-lite', {
+      inputTokens: 1_000_000,
+      outputTokens: 1_000_000,
+      inputTokenDetails: { noCacheTokens: 500_000, cacheReadTokens: 500_000, cacheWriteTokens: undefined },
+    })).toBeCloseTo(500_000 * 0.3 / 1e6 + 500_000 * 0.03 / 1e6 + 2.5, 9)
+    expect(computeCostUsd('gemini-3.5-flash-lite', { inputTokens: 2_000_000, outputTokens: 0 })).toBeCloseTo(0.6)
   })
 })
 
@@ -53,6 +89,27 @@ describe('callStructured', () => {
     await expect(callStructured(params)).resolves.toEqual({ ok: true })
     expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-haiku-5-5', inputTokens: 1000, outputTokens: 100, costUsd: expect.any(Number) }])
     expect(generateTextMock.mock.calls[0]?.[0]).toMatchObject({ system: 'sys', prompt: 'u', maxRetries: 2 })
+  })
+
+  it.each([
+    ['claude-haiku-5-5', /^anthropic/],
+    ['gpt-6-luna', /^openai/],
+    ['gemini-3.5-flash-lite', /^google/],
+  ])('%s 送給對應 provider 的 model，帳本記這個 model', async (modelId, provider) => {
+    vi.stubEnv('BAGUANOMICS_MODEL', modelId)
+    generateTextMock.mockResolvedValue({ output: { ok: true }, usage: { inputTokens: 1000, outputTokens: 100 } })
+    await callStructured(params)
+    const sent = generateTextMock.mock.calls[0]?.[0] as { model: { provider: string, modelId: string } }
+    expect(sent.model.provider).toMatch(provider)
+    expect(sent.model.modelId).toBe(modelId)
+    expect(getLlmUsage()[0]?.model).toBe(modelId)
+  })
+
+  it('不讓 OpenAI 保存請求內容', async () => {
+    vi.stubEnv('BAGUANOMICS_MODEL', 'gpt-6-luna')
+    generateTextMock.mockResolvedValue({ output: { ok: true }, usage: { inputTokens: 1000, outputTokens: 100 } })
+    await callStructured(params)
+    expect(generateTextMock.mock.calls[0]?.[0]).toMatchObject({ providerOptions: { openai: { store: false } } })
   })
 
   it('noObjectGeneratedError 轉成 LlmOutputError，已用的 token 仍記帳', async () => {
