@@ -8,7 +8,6 @@ import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { getLlmUsage, resolveModel, totalCostUsd } from '../llm.js'
 import { mergeDigests } from '../merger.js'
-import { DEFAULT_SOURCES } from '../sources/default-sources.js'
 import { dispatchSource } from '../sources/index.js'
 import { checkCaptions, failedChecks, formatFailedChecks, formatMissingCaption, formatMissingCaptions, missingCaptions, pinCheckedVideos } from '../sources/yt-transcript/caption-check.js'
 import { loadSpecs, unionForbiddenPhrases } from '../spec/load-specs.js'
@@ -45,9 +44,15 @@ export function parseSkillAdHoc(arg: string): SourceSpec {
   }
 }
 
+const USAGE = '用法：pnpm distill --specs <suanomics/docs/prompt-specs/agents> 加上來源參數 --url \'<影片網址>\'（可重複）、--playlist \'<直播頁網址>\'、--skill <owner>/<repo>:<路徑> 或 --file <路徑> 其中之一'
+
+function hasSource(opts: DistillOpts): boolean {
+  return (opts.url !== undefined && opts.url.length > 0) || Boolean(opts.playlist || opts.skill || opts.file)
+}
+
 /** --url／--playlist／--skill／--file／--kind／--count 覆寫全部套用完之後的最終 specs。 */
 export function resolveDistillSpecs(opts: DistillOpts): SourceSpec[] {
-  let specs: SourceSpec[] = DEFAULT_SOURCES
+  let specs: SourceSpec[] = []
   if (opts.url && opts.url.length > 0)
     specs = [{ kind: 'yt-transcript', slug: 'adhoc-youtube', displayName: 'YouTube', pipeline: 'deep', config: { videoUrls: opts.url } }]
   else if (opts.playlist)
@@ -77,6 +82,10 @@ function captionBlocker(opts: DistillOpts, captions: readonly CaptionCheck[], sp
 }
 
 export async function runDistill(opts: DistillOpts): Promise<string> {
+  if (!hasSource(opts)) {
+    console.error(USAGE)
+    process.exit(2)
+  }
   const resolved = resolveDistillSpecs(opts)
   const forbiddenPhrases = unionForbiddenPhrases(await loadSpecs(resolve(opts.specs)))
   const captions = await checkCaptions(resolved)

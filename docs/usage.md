@@ -101,6 +101,7 @@
 | 加了 `--skip-no-captions` 但全部影片都抓不到字幕 | 丟錯「沒有剩下可跑的來源」，以 1 結束，沒有呼叫 LLM | 換有字幕的影片 |
 | `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model | 改用列出的 model |
 | 規格檔格式不符 | 丟錯並指出哪個檔缺哪個段落 | 在 suanomics 重產規格檔 |
+| distill 沒給 `--url`、`--playlist`、`--skill`、`--file` 任何一個 | 印出用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 補上一個來源參數 |
 | compile 缺 `--run` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |
 | 彙整稿三次都命中禁用語 | distill 以 1 結束；`run-log.jsonl` 的 `retry` 事件記每次命中的原因 | 重跑一次，或換素材 |
 
