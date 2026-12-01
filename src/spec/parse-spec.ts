@@ -99,7 +99,10 @@ function parseDirectionHintTerms(lines: string[], fenced: boolean[], frameStyle:
     return bullets(lines, fenced, DIRECTION_HINT_HEADING)
   if (!sectionRange(lines, fenced, DIRECTION_HINT_HEADING))
     throw new Error(`${file}: 找不到「${DIRECTION_HINT_HEADING}」段`)
-  const terms = bullets(lines, fenced, DIRECTION_HINT_HEADING)
+  // 詞表用 includes 比對，空字串會讓每條框架都被標記，所以空白條列丟錯而不是略過。
+  const terms = bullets(lines, fenced, DIRECTION_HINT_HEADING).map(t => t.trim())
+  if (terms.includes(''))
+    throw new Error(`${file}: 「${DIRECTION_HINT_HEADING}」段有空白條列`)
   if (terms.length === 0)
     throw new Error(`${file}: 「${DIRECTION_HINT_HEADING}」段沒有 \`- \` 條列`)
   return terms

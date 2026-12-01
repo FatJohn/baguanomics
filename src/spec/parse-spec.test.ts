@@ -153,4 +153,9 @@ describe('parsePromptSpec', () => {
   it('走向暗示詞段沒有條列時丟錯', () => {
     expect(() => parsePromptSpec(spec(PROMPT, '### 走向暗示詞\n\n（空）'), 'f.md')).toThrow('f.md: 「### 走向暗示詞」段沒有 `- ` 條列')
   })
+
+  it('走向暗示詞去掉前後空白；有空白條列時丟錯', () => {
+    expect(parsePromptSpec(spec(PROMPT, '### 走向暗示詞\n\n- 見頂 ')).directionHintTerms).toEqual(['見頂'])
+    expect(() => parsePromptSpec(spec(PROMPT, '### 走向暗示詞\n\n- 見頂\n- '), 'f.md')).toThrow('f.md: 「### 走向暗示詞」段有空白條列')
+  })
 })
