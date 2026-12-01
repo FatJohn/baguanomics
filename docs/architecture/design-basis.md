@@ -31,7 +31,7 @@ flowchart LR
   D -->|AI SDK| LLM["LLM provider"]
   D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
   RUN --> C["pnpm compile"]
-  SPEC -->|現行 prompt、frame-style、禁用語、贅詞| C
+  SPEC -->|現行 prompt、frame-style、禁用語、贅詞、走向暗示詞| C
   C --> OUT["compiled/<br/>items、candidates、diffs、summary.json"]
   OUT --> H["人在項目總表上逐條決定是否併入 suanomics"]
 ```
@@ -43,7 +43,7 @@ flowchart LR
 | deep pipeline | 逐字稿的四段處理，見〈蒸餾流程〉 | `src/pipeline/`、`src/sources/yt-transcript/` |
 | distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上、框架出處的網址由程式對照，不讓 LLM 產生 | `src/distillers/` |
 | merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
-| 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
+| 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語、贅詞與走向暗示詞 | `src/spec/` |
 | compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
 | LLM 呼叫層 | 唯一的 LLM 入口、記帳與花費上限 | `src/llm.ts` |
 | 搬來的程式 | 從 suanomics 複製的合規 helper 與批次門檻，檔頭註解記來源路徑 | `src/vendor/` |
@@ -54,7 +54,7 @@ flowchart LR
 
 | 方向 | 內容 |
 |---|---|
-| 讀 | `--specs` 指向 suanomics 的 `docs/prompt-specs/agents/`，每個 agent 一份規格檔；讀哪四樣見 [README 的〈輸入：目標 prompt 規格檔〉](../../README.md#輸入目標-prompt-規格檔) |
+| 讀 | `--specs` 指向 suanomics 的 `docs/prompt-specs/agents/`，每個 agent 一份規格檔；讀哪五樣見 [README 的〈輸入：目標 prompt 規格檔〉](../../README.md#輸入目標-prompt-規格檔) |
 | 寫 | 只寫 `--out`（預設 `out/`，不進 git）底下的 run 目錄 |
 | 程式 | 沒有 package 依賴；需要共用的程式複製到 `src/vendor/` |
 
@@ -111,7 +111,7 @@ lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘�
 
 走向暗示詞來自 `--specs` 規格檔的「走向暗示詞」段，本工具不自帶詞表。suanomics 的禁用語與個股方向檢查擋的是違法字眼，擋不到「價格仍在上漲時也可能已有見頂風險」這類合法但暗示漲跌的結論句；哪些框架可以進 suanomics 的 prompt 由 suanomics 決定，所以詞表由它的規格檔提供，收哪些詞也由它定。
 
-frame-style 不是 `none` 的規格檔缺這一段或段內沒有條列時，distill 與 compile 讀規格檔時就丟錯並指出是哪個檔，不退回內建詞表。項目不分 agent，同一條框架只標一次，所以 compile 用各規格檔走向暗示詞的聯集。這是詞表比對：抓不到不含這些詞的結論句（例如「估值殺後可能反彈」），詞表沒收的語言寫成的框架也不會被標記。
+frame-style 不是 `none` 的規格檔缺這一段、段內沒有條列或有空白條列時，distill 與 compile 讀規格檔時就丟錯並指出是哪個檔，不退回內建詞表。項目不分 agent，同一條框架只標一次，所以 compile 用各規格檔走向暗示詞的聯集。這是詞表比對：抓不到不含這些詞的結論句（例如「估值殺後可能反彈」），詞表沒收的語言寫成的框架也不會被標記。
 
 ## LLM 呼叫層
 
