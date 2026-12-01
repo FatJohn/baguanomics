@@ -47,16 +47,24 @@ describe('computeCostUsd', () => {
     expect(cost).toBeCloseTo(2 + 0.1 + 2.5)
   })
 
-  it('openai gpt-6-luna：cache 讀 0.1 倍，輸入超過 272K token 時整筆改用 2 倍單價', () => {
+  it('openai gpt-6-luna：cache 讀 0.1 倍、寫 1.25 倍，輸入超過 272K token 時整筆改用 2 倍單價', () => {
     expect(computeCostUsd('gpt-6-luna', {
       inputTokens: 200_000,
-      outputTokens: 1_000_000,
-      inputTokenDetails: { noCacheTokens: 100_000, cacheReadTokens: 100_000, cacheWriteTokens: undefined },
-    })).toBeCloseTo((100_000 * 0.1 + 100_000 * 0.01 + 1_000_000 * 0.5) / 1e6)
+      outputTokens: 0,
+      inputTokenDetails: { noCacheTokens: 100_000, cacheReadTokens: 50_000, cacheWriteTokens: 50_000 },
+    })).toBeCloseTo((100_000 * 0.1 + 50_000 * 0.01 + 50_000 * 0.125) / 1e6, 9)
     expect(computeCostUsd('gpt-6-luna', { inputTokens: 272_000, outputTokens: 1000 }))
-      .toBeCloseTo((272_000 * 0.1 + 1000 * 0.5) / 1e6)
+      .toBeCloseTo((272_000 * 0.1 + 1000 * 0.5) / 1e6, 9)
     expect(computeCostUsd('gpt-6-luna', { inputTokens: 272_001, outputTokens: 1000 }))
-      .toBeCloseTo((272_001 * 0.2 + 1000 * 1.0) / 1e6)
+      .toBeCloseTo((272_001 * 0.2 + 1000 * 1.0) / 1e6, 9)
+  })
+
+  it('haiku cache 讀 0.1 倍、寫 1.25 倍', () => {
+    expect(computeCostUsd('claude-haiku-5-5', {
+      inputTokens: 30_000,
+      outputTokens: 0,
+      inputTokenDetails: { noCacheTokens: 10_000, cacheReadTokens: 10_000, cacheWriteTokens: 10_000 },
+    })).toBeCloseTo((10_000 * 0.1 + 10_000 * 0.01 + 10_000 * 0.125) / 1e6, 9)
   })
 
   it('google gemini-3.5-flash-lite：cache 讀 0.1 倍，沒有長輸入加價', () => {
@@ -64,7 +72,7 @@ describe('computeCostUsd', () => {
       inputTokens: 1_000_000,
       outputTokens: 1_000_000,
       inputTokenDetails: { noCacheTokens: 500_000, cacheReadTokens: 500_000, cacheWriteTokens: undefined },
-    })).toBeCloseTo(500_000 * 0.3 / 1e6 + 500_000 * 0.03 / 1e6 + 2.5)
+    })).toBeCloseTo(500_000 * 0.3 / 1e6 + 500_000 * 0.03 / 1e6 + 2.5, 9)
     expect(computeCostUsd('gemini-3.5-flash-lite', { inputTokens: 2_000_000, outputTokens: 0 })).toBeCloseTo(0.6)
   })
 })
