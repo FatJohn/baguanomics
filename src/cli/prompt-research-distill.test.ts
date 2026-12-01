@@ -11,8 +11,7 @@ import { estimateTotalCalls } from './lib/llm-run-budget.js'
 import { estimatePromptResearchDistill } from './lib/prompt-research-distill-estimate.js'
 import { resolveDistillSpecs } from './prompt-research-distill.js'
 
-// 斷言實際被呼叫的那一層（dispatchSource／mergeDigests），不是只斷言 resolveDistillSpecs 的結果；
-// DEFAULT_SOURCES 用真的，「不帶 flag 時跑幾個 source」也是要鎖住的事。
+// 斷言實際被呼叫的那一層（dispatchSource／mergeDigests），不是只斷言 resolveDistillSpecs 的結果。
 
 const SPECS_DIR = resolve(dirname(fileURLToPath(import.meta.url)), '../__fixtures__/specs')
 
@@ -108,12 +107,21 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     expect([...ctx.forbiddenPhrases].sort()).toEqual(['保證獲利', '建議買', '建議賣'].sort())
   })
 
-  it('不帶任何來源 flag（DEFAULT_SOURCES 3 個 skill-markdown）放行並跑 3 次', async () => {
+  it.each([
+    ['真跑', {}],
+    ['--dry-run', { dryRun: true }],
+    ['只給 --kind 與 --count', { kind: 'skill-markdown', count: 3 }],
+  ] as const)('不給來源參數（%s）→ 印用法、exit(2)，不抓字幕也不呼叫 dispatchSource', async (_label, over) => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
-    await runDistill(baseOpts(outDir))
+    await expect(runDistill(baseOpts(outDir, over))).rejects.toThrow(FakeProcessExit)
 
-    expect(dispatchSourceMock).toHaveBeenCalledTimes(3)
+    expect(process.exit).toHaveBeenCalledWith(2)
+    const errLines = vi.mocked(console.error).mock.calls.map(c => String(c[0]))
+    expect(errLines.some(l => l.startsWith('用法：pnpm distill') && l.includes('--url'))).toBe(true)
+    expect(checkCaptionsMock).not.toHaveBeenCalled()
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(readdirSync(outDir)).toEqual([])
   })
 
   it('--dry-run 不受閘門管、也不呼叫 dispatchSource', async () => {
@@ -263,12 +271,6 @@ describe('prompt-research-distill：開跑前檢查字幕', () => {
 })
 
 describe('resolveDistillSpecs', () => {
-  it('預設（無 flag）回傳 DEFAULT_SOURCES', () => {
-    const specs = resolveDistillSpecs(baseOpts('/tmp/x'))
-    expect(specs.every(s => s.kind === 'skill-markdown')).toBe(true)
-    expect(specs.length).toBe(3)
-  })
-
   it('--url 可重複，合成一個 videoUrls 來源；--count 不套用到指定影片', () => {
     const urls = ['https://www.youtube.com/watch?v=aaaaaaaaaaa', 'https://youtu.be/bbbbbbbbbbb']
     const specs = resolveDistillSpecs(baseOpts('/tmp/x', { url: urls, count: 7 }))
