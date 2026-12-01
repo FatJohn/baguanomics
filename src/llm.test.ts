@@ -105,6 +105,13 @@ describe('callStructured', () => {
     expect(getLlmUsage()[0]?.model).toBe(modelId)
   })
 
+  it('不讓 OpenAI 保存請求內容', async () => {
+    vi.stubEnv('BAGUANOMICS_MODEL', 'gpt-6-luna')
+    generateTextMock.mockResolvedValue({ output: { ok: true }, usage: { inputTokens: 1000, outputTokens: 100 } })
+    await callStructured(params)
+    expect(generateTextMock.mock.calls[0]?.[0]).toMatchObject({ providerOptions: { openai: { store: false } } })
+  })
+
   it('noObjectGeneratedError 轉成 LlmOutputError，已用的 token 仍記帳', async () => {
     generateTextMock.mockRejectedValue(new NoObjectGeneratedError({
       message: 'bad',

@@ -164,6 +164,8 @@ export async function callStructured<T>(p: CallStructuredParams<T>): Promise<T> 
       output: Output.object({ schema: p.schema }),
       maxOutputTokens: p.maxOutputTokens ?? DEFAULT_MAX_OUTPUT_TOKENS,
       maxRetries: LLM_SDK_MAX_RETRIES,
+      // OpenAI Responses API 預設在它那邊保存請求，本工具用不到對話狀態，不讓它留一份素材；其他 provider 不讀 openai 這個 key。
+      providerOptions: { openai: { store: false } },
       ...(p.timeoutMs !== undefined ? { timeout: p.timeoutMs } : {}),
     })
     record(p.stage, model, result.usage)
