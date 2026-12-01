@@ -5,7 +5,7 @@ import { join, resolve } from 'node:path'
 import { loadSpecs } from '../spec/load-specs.js'
 import { MergedDraftSchema } from '../types.js'
 import { compileCandidates } from './compiler.js'
-import { detectDirectionHints } from './direction-hint.js'
+import { directionHintDetector, unionDirectionHintTerms } from './direction-hint.js'
 import { buildItems, itemPath, renderItemFile, renderItemsTable } from './items.js'
 
 export interface RunCompileParams {
@@ -39,6 +39,7 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
   const draftPath = resolve(p.runDir, 'merged-analyzer-prompt-draft.json')
   const draft = MergedDraftSchema.parse(JSON.parse(await readFile(draftPath, 'utf8')))
   const specs = await loadSpecs(resolve(p.specsDir))
+  const detectDirectionHints = directionHintDetector(unionDirectionHintTerms(specs))
   const candidates = compileCandidates(specs, draft, detectDirectionHints)
 
   const outDir = resolve(p.runDir, 'compiled')

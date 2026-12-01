@@ -3,9 +3,13 @@ import { parsePromptSpec } from './parse-spec.js'
 
 const FENCE = '`````'
 
-function spec(body: string): string {
-  return ['# x', '', '- agent: `analyst-tier1`', '- frame-style: `analyst`', '', body].join('\n')
+const HINTS = '### 走向暗示詞\n\n- 見頂'
+
+function spec(body: string, hints = HINTS): string {
+  return ['# x', '', '- agent: `analyst-tier1`', '- frame-style: `analyst`', '', body, '', hints].join('\n')
 }
+
+const PROMPT = `## 現行 prompt\n\n### \`A\`\n${FENCE}text\n甲\n${FENCE}`
 
 describe('parsePromptSpec', () => {
   it('讀出 agent、frame-style、多個 prompt 全文、禁用語與贅詞', () => {
@@ -126,5 +130,27 @@ describe('parsePromptSpec', () => {
 
   it('fence 沒收尾時丟錯', () => {
     expect(() => parsePromptSpec(spec(`## 現行 prompt\n\n### \`A\`\n\n${FENCE}text\n甲`))).toThrow(/沒有收尾/)
+  })
+
+  it('讀出走向暗示詞條列', () => {
+    expect(parsePromptSpec(spec(PROMPT, '### 走向暗示詞\n\n- 見頂\n- 修復')).directionHintTerms).toEqual(['見頂', '修復'])
+  })
+
+  it('frame-style 為 none 的規格檔沒有走向暗示詞段時回空陣列', () => {
+    expect(parsePromptSpec(`- agent: \`a\`\n- frame-style: \`none\`\n\n${PROMPT}`).directionHintTerms).toEqual([])
+  })
+
+  it('frame-style 不是 none 卻缺走向暗示詞段時丟錯並指出檔名', () => {
+    expect(() => parsePromptSpec(spec(PROMPT, ''), 'specs/analyst-tier1.md'))
+      .toThrow('specs/analyst-tier1.md: 找不到「### 走向暗示詞」段')
+  })
+
+  it('走向暗示詞段只出現在 prompt fence 內時不算', () => {
+    const md = spec(`## 現行 prompt\n\n### \`A\`\n${FENCE}text\n### 走向暗示詞\n- 假的\n${FENCE}`, '')
+    expect(() => parsePromptSpec(md, 'f.md')).toThrow('f.md: 找不到「### 走向暗示詞」段')
+  })
+
+  it('走向暗示詞段沒有條列時丟錯', () => {
+    expect(() => parsePromptSpec(spec(PROMPT, '### 走向暗示詞\n\n（空）'), 'f.md')).toThrow('f.md: 「### 走向暗示詞」段沒有 `- ` 條列')
   })
 })

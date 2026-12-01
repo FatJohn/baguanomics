@@ -13,7 +13,7 @@ const baseDraft = MergedDraftSchema.parse(JSON.parse(
 ))
 
 function spec(over: Partial<PromptSpec> = {}): PromptSpec {
-  return { agent: 'a', frameStyle: 'analyst', prompts: [], forbiddenPhrases: ['建議買'], garnishTerms: [], ...over }
+  return { agent: 'a', frameStyle: 'analyst', prompts: [], forbiddenPhrases: ['建議買'], garnishTerms: [], directionHintTerms: [], ...over }
 }
 
 function withFrameDescription(draft: MergedDraft, description: string): MergedDraft {
