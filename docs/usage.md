@@ -26,7 +26,7 @@
    cp .env.example .env
    ```
 
-   `BAGUANOMICS_MODEL` 留空時用 `src/llm.ts` 的 `DEFAULT_MODEL`。要換 model 就把它設成 `src/llm.ts` 的 `MODEL_PRICING` 列出的任一個，單價表的 `provider` 欄寫著它屬於哪一家，填那一家的 key 即可；換 model 不必改程式。第 3 步輸出的 `model` 欄位會顯示實際使用的 model。
+   `BAGUANOMICS_MODEL` 留空時用 `src/llm.ts` 的 `DEFAULT_MODEL`。要換 model 就把它設成 `src/llm.ts` 的 `MODEL_PRICING` 列出的任一個，單價表的 `provider` 欄寫著它屬於哪一家，填那一家的 key 即可；換 model 不必改程式。第 3 步輸出的 `model` 欄位會顯示實際使用的 model。各 model 的單價差很多，換之前先對照單價表；`BAGUANOMICS_MAX_USD` 的上限不會跟著 model 調整。
 
 3. 用 `--dry-run` 看估算。這一步不呼叫 LLM，只印出會跑哪些來源、每支影片抓不抓得到字幕、最壞情況的呼叫數與尖峰並行。檢查字幕會向 YouTube 逐支抓字幕，所以要連得到 YouTube；直播頁抓不到時以 1 結束，不印估算。
 
