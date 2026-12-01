@@ -15,7 +15,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 
 ## 輸入：目標 prompt 規格檔
 
-規格檔是 suanomics 的 `docs/prompt-specs/agents/<agent>.md`，由 suanomics 的測試從程式常數產生。baguanomics 從中讀四樣東西，格式不符就丟錯：
+規格檔是 suanomics 的 `docs/prompt-specs/agents/<agent>.md`，由 suanomics 的測試從程式常數產生。baguanomics 從中讀五樣東西，格式不符就丟錯：
 
 | 內容 | 用途 |
 |---|---|
@@ -23,6 +23,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 | `## 現行 prompt` 下每個 prompt 全文 | 候選 prompt 的起點，diff 的基準 |
 | `### 禁用語` | distill 的合規清單，也用來濾掉帶禁用語的框架與術語 |
 | `### 抽象評價贅詞` | 有的話加一行禁止固定贅尾，且不把這些詞當術語推薦 |
+| `### 走向暗示詞` | frame-style 不是 `none` 的規格檔必須有；框架含這些詞時不放進候選，在項目總表標出 |
 
 ## distill 的來源參數
 

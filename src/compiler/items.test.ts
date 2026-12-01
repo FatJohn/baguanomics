@@ -20,6 +20,7 @@ function spec(agent: string, over: Partial<LoadedSpec> = {}): LoadedSpec {
     prompts: [{ name: 'P', text: 'x' }],
     forbiddenPhrases: ['建議買'],
     garnishTerms: [],
+    directionHintTerms: [],
     ...over,
   }
 }

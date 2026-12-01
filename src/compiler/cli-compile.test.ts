@@ -1,4 +1,4 @@
-import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -7,6 +7,7 @@ import { runCompile } from './cli-compile.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
 const SPECS_DIR = resolve(here, '../__fixtures__/specs')
+const ALT_SPECS_DIR = resolve(here, '../__fixtures__/specs-alt-direction-hints')
 
 let runDir: string
 
@@ -97,6 +98,33 @@ describe('runCompile', () => {
     const result = await runCompile({ runDir, specsDir: SPECS_DIR })
     const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
     expect(summary.directionHints).toEqual({ count: 0, items: [] })
+  })
+
+  it('走向暗示詞換成另一份規格檔的詞表時，被標記的框架跟著換', async () => {
+    const draftPath = join(runDir, 'merged-analyzer-prompt-draft.json')
+    const draft = JSON.parse(readFileSync(draftPath, 'utf8'))
+    draft.frames[0].items[0].frame.description = '價格在缺口收斂前達到高點。'
+    draft.frames[0].items[1].frame.description = '仍在上漲時也可能已有見頂風險。'
+    writeFileSync(draftPath, JSON.stringify(draft), 'utf8')
+    const hinted = async (specsDir: string) => {
+      const result = await runCompile({ runDir, specsDir })
+      return JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8')).directionHints
+    }
+    expect(await hinted(SPECS_DIR)).toEqual({ count: 1, items: [{ id: 'F02', title: 'ratio-check', reasons: ['「見頂」：仍在上漲時也可能已有見頂風險。'] }] })
+    expect(await hinted(ALT_SPECS_DIR)).toEqual({ count: 1, items: [{ id: 'F01', title: '5-phase scoping workflow', reasons: ['「高點」：價格在缺口收斂前達到高點。'] }] })
+  })
+
+  it('規格檔缺走向暗示詞段時丟錯並指出是哪個檔', async () => {
+    const specsDir = mkdtempSync(join(tmpdir(), 'cli-compile-specs-'))
+    try {
+      for (const name of readdirSync(SPECS_DIR)) copyFileSync(join(SPECS_DIR, name), join(specsDir, name))
+      const target = join(specsDir, 'synthesizer.md')
+      writeFileSync(target, readFileSync(target, 'utf8').replace(/### 走向暗示詞[\s\S]*$/, ''), 'utf8')
+      await expect(runCompile({ runDir, specsDir })).rejects.toThrow(`${target}: 找不到「### 走向暗示詞」段`)
+    }
+    finally {
+      rmSync(specsDir, { recursive: true, force: true })
+    }
   })
 
   it('重跑時先清掉 compiled 下的舊檔，不留已不存在的候選', async () => {
