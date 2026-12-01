@@ -67,7 +67,7 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 `--yes` 與花費上限是給人用的確認，agent 自己加上或調高就失去意義；`src/llm.ts` 的 `MODEL_PRICING` 裡不同 model 的單價差到 20 倍。
 
-### 新增 `src/sources/default-sources.ts` 的預設來源或新的來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
+### 新增來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
 
 素材全文會送進 LLM，蒸餾結果會進候選 prompt；條款不允許就不能用。
 
