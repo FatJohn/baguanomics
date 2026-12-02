@@ -41,6 +41,9 @@ export async function runDeepPipeline(
   runDir: string,
   promptVars: DeepPipelinePromptVars,
 ): Promise<Digest> {
+  // consolidator 與 distill 不看集數，0 集照樣各呼叫一次 LLM；開跑前檢查已略過空來源，這裡是最後一道。
+  if (inputs.length === 0)
+    throw new Error(`${spec.slug}：沒有可蒸餾的集數，沒有呼叫 LLM`)
   const logger = createLogger({ runId: spec.slug, runDir })
 
   const episodes = await pMap(inputs, EPISODE_CONCURRENCY, async (input) => {

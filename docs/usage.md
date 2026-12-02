@@ -52,6 +52,8 @@
 
    有影片沒有字幕或檢查時請求失敗，stderr 另外列出這些影片與真跑會停下的原因。加 `--skip-no-captions` 時 `skipped` 列出會跳過的影片，`estimated_calls` 只算其餘影片。
 
+   直播頁選集後一集都沒有時，`emptySources` 列出該來源的 slug 與原因，`estimated_calls` 不算它，stderr 提醒真跑會停下。
+
 4. 拿掉 `--dry-run` 真跑。stderr 的最後印出呼叫次數與花費，stdout 的最後一行是 run 目錄的路徑。
 
    ```bash
@@ -100,6 +102,7 @@
 | 累計花費達 `BAGUANOMICS_MAX_USD` | 下一次呼叫前丟錯，以 1 結束；`llm-usage.json` 仍會寫出 | 看 `llm-usage.json` 哪一段花得多，再決定縮小素材或調高上限 |
 | 有影片沒有字幕 | 開跑前列出全部沒字幕的影片，以 1 結束，沒有呼叫 LLM | 換掉這些影片，或加 `--skip-no-captions` 跳過 |
 | 檢查字幕時請求失敗 | 開跑前列出請求失敗的影片，以 1 結束，沒有呼叫 LLM；`--skip-no-captions` 不跳過這些影片 | 多半是被 YouTube 限流或網路中斷，稍後再試 |
+| 直播頁選集後一集都沒有 | 開跑前丟錯「沒有可蒸餾的來源」並列出來源 slug 與原因，以 1 結束，沒有呼叫 LLM | 檢查直播頁網址，或確認頁面上有直播影片 |
 | 加了 `--skip-no-captions` 但全部影片都抓不到字幕 | 丟錯「沒有剩下可跑的來源」，以 1 結束，沒有呼叫 LLM | 換有字幕的影片 |
 | `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model 與它的 provider | 改用列出的 model，並在 `.env` 填那一家的 API key |
 | 規格檔格式不符 | 丟錯並指出哪個檔缺哪個段落 | 在 suanomics 重產規格檔 |

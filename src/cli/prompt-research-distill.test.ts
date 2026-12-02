@@ -1,5 +1,5 @@
 import type { CaptionCheck } from '../sources/yt-transcript/caption-check.js'
-import type { Digest } from '../types.js'
+import type { Digest, SourceSpec } from '../types.js'
 import type { DistillOpts } from './prompt-research-distill.js'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -53,6 +53,14 @@ function baseOpts(out: string, over: Partial<DistillOpts> = {}): DistillOpts {
 
 const PLAYLIST = 'https://www.youtube.com/@x/streams'
 
+/** 直播頁 count 集都有字幕；空陣列代表直播頁上 0 集。 */
+function playlistChecks(spec: SourceSpec): CaptionCheck[] {
+  const count = typeof spec.config.count === 'number' ? spec.config.count : 0
+  if (spec.kind !== 'yt-transcript' || !spec.config.playlistUrl)
+    return []
+  return Array.from({ length: count }, (_, i) => ({ slug: spec.slug, videoId: `v${i}`, url: `u${i}`, hasCaptions: true as const, language: 'zh-TW' }))
+}
+
 describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', () => {
   let outDir: string
 
@@ -60,7 +68,7 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     outDir = mkdtempSync(join(tmpdir(), 'prd-cli-test-'))
     dispatchSourceMock.mockReset().mockImplementation(async (spec: { slug: string }) => fakeDigest(spec.slug))
     mergeDigestsMock.mockReset().mockReturnValue({ markdown: '# merged', draft: { sources: [] } })
-    checkCaptionsMock.mockReset().mockResolvedValue([])
+    checkCaptionsMock.mockReset().mockImplementation(async (specs: SourceSpec[]) => specs.flatMap(playlistChecks))
     vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
       throw new FakeProcessExit(code)
     }) as never)
@@ -266,6 +274,52 @@ describe('prompt-research-distill：開跑前檢查字幕', () => {
 
     await runDistill(baseOpts(outDir, { skill: 'o/r:a/SKILL.md', kind: 'yt-transcript' }))
 
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('prompt-research-distill：0 集的來源', () => {
+  let outDir: string
+  let logSpy: ReturnType<typeof vi.spyOn>
+
+  beforeEach(() => {
+    outDir = mkdtempSync(join(tmpdir(), 'prd-cli-empty-'))
+    dispatchSourceMock.mockReset().mockImplementation(async (spec: { slug: string }) => fakeDigest(spec.slug))
+    mergeDigestsMock.mockReset().mockReturnValue({ markdown: '# merged', draft: { sources: [] } })
+    // 直播頁解析出 0 支影片時 checkCaptions 對該來源一筆也不回。
+    checkCaptionsMock.mockReset().mockResolvedValue([])
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    logSpy = vi.spyOn(console, 'log').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+    rmSync(outDir, { recursive: true, force: true })
+  })
+
+  it('真跑：在 dispatchSource 之前丟錯，訊息列出來源 slug 與原因，不建 run 目錄', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    const run = runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 3 }))
+
+    await expect(run).rejects.toThrow(/adhoc-youtube-streams/)
+    await expect(run).rejects.toThrow(/沒有可蒸餾的集數/)
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(readdirSync(outDir)).toEqual([])
+  })
+
+  it('--dry-run：估算 0 次，輸出列出被略過的來源，stderr 提醒真跑會停下', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 3, dryRun: true }))
+
+    const out = JSON.parse(String(logSpy.mock.calls[0]?.[0])) as Record<string, unknown>
+    expect(out.estimated_calls).toBe(0)
+    expect(out.specs).toEqual([])
+    expect(out.emptySources).toEqual([{ slug: 'adhoc-youtube-streams', reason: expect.stringContaining('沒有可蒸餾的集數') }])
+    const errs = vi.mocked(console.error).mock.calls.map(c => String(c[0])).join('\n')
+    expect(errs).toMatch(/adhoc-youtube-streams.*沒有可蒸餾的集數/)
     expect(dispatchSourceMock).not.toHaveBeenCalled()
   })
 })

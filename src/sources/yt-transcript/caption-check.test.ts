@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it, vi } from 'vitest'
-import { checkCaptions, failedChecks, formatFailedChecks, formatMissingCaptions, missingCaptions, pinCheckedVideos } from './caption-check.js'
+import { checkCaptions, failedChecks, formatFailedChecks, formatMissingCaptions, missingCaptions, pinCheckedVideos, splitEmptySources } from './caption-check.js'
 import { YoutubeError } from './transcript-fetcher.js'
 
 const lockupHtml = readFileSync(join(dirname(fileURLToPath(import.meta.url)), '__fixtures__/streams-lockup-2026.html'), 'utf8')
@@ -132,5 +132,20 @@ describe('pinCheckedVideos', () => {
 
   it('請求失敗的影片不當成沒字幕拿掉', () => {
     expect(pinCheckedVideos([urlSpec([A, C])], [ok('adhoc-youtube', 'aaaaaaaaaaa', A), failed('adhoc-youtube', 'ccccccccccc', C)])).toEqual([urlSpec([A, C])])
+  })
+})
+
+describe('splitEmptySources', () => {
+  it('直播頁選集後 0 集的來源拿掉，回報 slug 與原因；有集數的與非 YouTube 來源原樣保留', () => {
+    const checks = [ok('adhoc-youtube', 'aaaaaaaaaaa', A)]
+    const { kept, empty } = splitEmptySources([urlSpec([A]), playlistSpec(3), skill], checks)
+    expect(kept).toEqual([urlSpec([A]), skill])
+    expect(empty).toEqual([{ slug: 'adhoc-youtube-streams', reason: expect.stringContaining('沒有可蒸餾的集數') }])
+  })
+
+  it('集數全部沒字幕的來源不算空來源（交給字幕檢查處理）', () => {
+    const { kept, empty } = splitEmptySources([urlSpec([B])], [missing('adhoc-youtube', 'bbbbbbbbbbb', B)])
+    expect(kept).toEqual([urlSpec([B])])
+    expect(empty).toEqual([])
   })
 })

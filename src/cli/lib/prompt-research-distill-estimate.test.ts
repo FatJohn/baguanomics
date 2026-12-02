@@ -49,6 +49,12 @@ describe('estimatePromptResearchDistill：公式', () => {
     expect(estimateTotalCalls(estimatePromptResearchDistill([spec]))).toBe(2 * YT_PER_EPISODE + YT_PER_RUN)
   })
 
+  it('0 集的來源（videoIds 或 videoUrls 是空陣列）算 0 次，consolidator 與 distill 也不算', () => {
+    const pinnedNone: SourceSpec = { kind: 'yt-transcript', slug: 'y', displayName: 'y', pipeline: 'deep', config: { playlistUrl: 'https://x/streams', count: 5, videoIds: [] } }
+    expect(estimateTotalCalls(estimatePromptResearchDistill([pinnedNone]))).toBe(0)
+    expect(estimateTotalCalls(estimatePromptResearchDistill([ytVideosSpec([])]))).toBe(0)
+  })
+
   it('config 沒帶合法 count 時 fallback 到 YtSourceConfigSchema 的預設值 5', () => {
     const spec: SourceSpec = { kind: 'yt-transcript', slug: 'y', displayName: 'y', pipeline: 'deep', config: { playlistUrl: 'https://x/streams' } }
     expect(estimateTotalCalls(estimatePromptResearchDistill([spec]))).toBe(76)
