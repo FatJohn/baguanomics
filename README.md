@@ -15,7 +15,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 
 ## 輸入：目標 prompt 規格檔
 
-規格檔是 suanomics 的 `docs/prompt-specs/agents/<agent>.md`，由 suanomics 的測試從程式常數產生。baguanomics 從中讀五樣東西，格式不符就丟錯：
+規格檔是 suanomics 的 `docs/prompt-specs/agents/<agent>.md`，由 suanomics 的測試從程式常數產生。baguanomics 從中讀四樣東西，格式不符就丟錯；規格檔其他的段落（例如 `### 走向暗示詞`）不讀：
 
 | 內容 | 用途 |
 |---|---|
@@ -23,7 +23,6 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 | `## 現行 prompt` 下每個 prompt 全文 | 候選 prompt 的起點，diff 的基準 |
 | `### 禁用語` | distill 的合規清單，也用來濾掉帶禁用語的框架與術語 |
 | `### 抽象評價贅詞` | 有的話加一行禁止固定贅尾，且不把這些詞當術語推薦 |
-| `### 走向暗示詞` | frame-style 不是 `none` 的規格檔必須有；框架含這些詞時不放進候選，在項目總表標出 |
 
 ## distill 的來源參數
 
@@ -57,11 +56,11 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 | `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞與紅線；每條框架帶出處、講者引述的來源與「出處不明」標記 |
 | `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
 | `run-log.jsonl` | YouTube 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
-| `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段，每條框架附出處連結；暗示價格走向的框架不放進來 |
+| `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段，每條框架附出處連結 |
 | `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
-| `compiled/items.md` | 項目總表：每條框架（`F01`…）、用詞（`T01`…）與紅線（`R01`…）一行，列來源 slug、適用 agent、走向暗示的理由，留空的決定欄；重跑 compile 會重產 |
+| `compiled/items.md` | 項目總表：每條框架（`F01`…）、用詞（`T01`…）與紅線（`R01`…）一行，列來源 slug、適用 agent，留空的決定欄；重跑 compile 會重產 |
 | `compiled/items/<編號>.md` | 單一項目的全文：框架含出處、whenToApply、description、questions；用詞含避免用詞與理由；紅線只給 synthesizer 樣式的 agent |
-| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數、出處不明的框架數（`unsourcedFrames`）、因走向暗示沒放進候選的框架數（`directionHintFrames`），被標記走向暗示的條數、編號與理由（`directionHints`），與每個項目的編號、類型、來源、適用 agent、走向暗示、檔案（`items`） |
+| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數、出處不明的框架數（`unsourcedFrames`），與每個項目的編號、類型、來源、適用 agent、檔案（`items`） |
 
 ## 開發
 

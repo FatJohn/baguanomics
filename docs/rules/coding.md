@@ -45,7 +45,7 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 候選 prompt 要不要併進 suanomics 由人在項目總表上逐條決定；工具自己動到 suanomics 的檔就跳過了這一步。決策見 suanomics 的 [Prompt 研究工具拆成獨立 repo，介面是檔案](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0008-split-prompt-research.md)。
 
-### 合規檢查用的禁用語清單、抽象評價贅詞、走向暗示詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
+### 合規檢查用的禁用語清單、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
 
 這些內容的唯一來源在 suanomics，由它的測試從程式常數產生規格檔；本 repo 另存一份就會與 suanomics 的現行值漂移，候選 prompt 會帶著過期的合規清單。`src/sources/yt-transcript/prompts.ts` 的 consolidator prompt 內建一張「禁用詞→建議替代詞」對照，兩個 distiller 的 prompt 也舉「建議買／賣／持有」為例；它們是教模型怎麼改寫的範例，不是檢查用的清單，照留，但不拿來擴充成第二份清單。
 

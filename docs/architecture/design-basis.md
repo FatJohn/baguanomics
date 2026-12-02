@@ -31,7 +31,7 @@ flowchart LR
   D -->|AI SDK| LLM["LLM provider"]
   D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
   RUN --> C["pnpm compile"]
-  SPEC -->|現行 prompt、frame-style、禁用語、贅詞、走向暗示詞| C
+  SPEC -->|現行 prompt、frame-style、禁用語、贅詞| C
   C --> OUT["compiled/<br/>items、candidates、diffs、summary.json"]
   OUT --> H["人在項目總表上逐條決定是否併入 suanomics"]
 ```
@@ -43,7 +43,7 @@ flowchart LR
 | deep pipeline | 逐字稿的四段處理，見〈蒸餾流程〉 | `src/pipeline/`、`src/sources/yt-transcript/` |
 | distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上、框架出處的網址由程式對照，不讓 LLM 產生 | `src/distillers/` |
 | merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
-| 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語、贅詞與走向暗示詞 | `src/spec/` |
+| 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
 | compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
 | LLM 呼叫層 | 唯一的 LLM 入口、記帳與花費上限 | `src/llm.ts` |
 | 搬來的程式 | 從 suanomics 複製的合規 helper 與批次門檻，檔頭註解記來源路徑 | `src/vendor/` |
@@ -54,13 +54,13 @@ flowchart LR
 
 | 方向 | 內容 |
 |---|---|
-| 讀 | `--specs` 指向 suanomics 的 `docs/prompt-specs/agents/`，每個 agent 一份規格檔；讀哪五樣見 [README 的〈輸入：目標 prompt 規格檔〉](../../README.md#輸入目標-prompt-規格檔) |
+| 讀 | `--specs` 指向 suanomics 的 `docs/prompt-specs/agents/`，每個 agent 一份規格檔；讀哪四樣見 [README 的〈輸入：目標 prompt 規格檔〉](../../README.md#輸入目標-prompt-規格檔) |
 | 寫 | 只寫 `--out`（預設 `out/`，不進 git）底下的 run 目錄 |
 | 程式 | 沒有 package 依賴；需要共用的程式複製到 `src/vendor/` |
 
-規格檔的格式由 suanomics 決定，寫在它的 [目標 prompt 規格的〈格式〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#格式)。解析器只認那份文件列的結構，認不出就丟錯：缺 `- agent:`、`- frame-style:`、`## 現行 prompt` 段，frame-style 不是 `none` 卻缺 `### 走向暗示詞` 段，或 prompt 的 fence 不合規定，都會讓執行失敗，不會帶著殘缺的規格繼續跑。
+規格檔的格式由 suanomics 決定，寫在它的 [目標 prompt 規格的〈格式〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#格式)。解析器只認那份文件列的結構，認不出就丟錯：缺 `- agent:`、`- frame-style:`、`## 現行 prompt` 段，或 prompt 的 fence 不合規定，都會讓執行失敗，不會帶著殘缺的規格繼續跑。
 
-合規檢查用的禁用語清單、抽象評價贅詞、走向暗示詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。consolidator 與兩個 distiller 的 prompt 文字裡寫了幾個禁用詞當改寫範例（consolidator 另有一張「禁用詞→建議替代詞」對照），那是給模型的示範，掃描與過濾只用規格檔的清單。
+合規檢查用的禁用語清單、抽象評價贅詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。consolidator 與兩個 distiller 的 prompt 文字裡寫了幾個禁用詞當改寫範例（consolidator 另有一張「禁用詞→建議替代詞」對照），那是給模型的示範，掃描與過濾只用規格檔的清單。
 
 ## 蒸餾流程
 
@@ -105,13 +105,10 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 | distill 開頭 | 各規格檔的禁用語取聯集；聯集為空就丟錯，不在沒有合規清單的情況下跑 |
 | consolidator | 彙整稿命中禁用語或「個股加方向詞」組合時，下一次嘗試只要求改寫命中的句子，不整份重寫；重試用完仍命中就失敗 |
 | compile | 帶禁用語或個股方向組合的框架與術語整條丟掉，丟掉的數量記在 `summary.json`；規格檔列為抽象評價贅詞的詞不當術語推薦。框架與用詞項目的適用 agent 只列沒擋下它的 agent，每個 agent 都擋下的不出項目 |
-| compile（走向暗示） | 框架的名稱、適用時機、說明或問題含規格檔「走向暗示詞」段列的詞（預告價格轉折或後續路徑，例如見頂、修復），就不放進候選 prompt；項目照出，總表與項目檔寫出命中的詞與那一句，條數與理由記在 `summary.json` |
 
 lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘述是 consolidator 的工作。紅線（redFlags）本身是「不得這樣寫」的規則，會引用禁用語，所以 compile 不過濾它。
 
-走向暗示詞來自 `--specs` 規格檔的「走向暗示詞」段，本工具不自帶詞表。suanomics 的禁用語與個股方向檢查擋的是違法字眼，擋不到「價格仍在上漲時也可能已有見頂風險」這類合法但暗示漲跌的結論句；哪些框架可以進 suanomics 的 prompt 由 suanomics 決定，所以詞表由它的規格檔提供，收哪些詞也由它定。
-
-frame-style 不是 `none` 的規格檔缺這一段、段內沒有條列或有空白條列時，distill 與 compile 讀規格檔時就丟錯並指出是哪個檔，不退回內建詞表。項目不分 agent，同一條框架只標一次，所以 compile 用各規格檔走向暗示詞的聯集。這是詞表比對：抓不到不含這些詞的結論句（例如「估值殺後可能反彈」），詞表沒收的語言寫成的框架也不會被標記。
+含走向暗示的框架（預告價格轉折或後續路徑，例如「可能已有見頂風險」）不擋也不標記，照常進候選與項目。蒸餾的產物是給 suanomics 的 prompt 素材，不是給讀者的報告；暗示漲跌的結論句能不能寫進報告，屬於 suanomics 產報告那一層的合規範圍。規格檔仍帶 `### 走向暗示詞` 段時，解析器略過不讀，所以 suanomics 留不留這一段都不影響本工具。
 
 ## LLM 呼叫層
 

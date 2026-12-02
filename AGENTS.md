@@ -85,7 +85,7 @@ CI 的檢查在 PR 與 `main` 的 push 自動跑，本機要先看結果時手�
 - agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
 **與 suanomics 的邊界**
 - 程式只寫 `--out` 指定的輸出目錄與 distill 的 run 目錄，不寫入 `--specs` 指向的目錄或 suanomics 的任何檔案（CRITICAL）
-- 合規檢查用的禁用語清單、抽象評價贅詞、走向暗示詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
+- 合規檢查用的禁用語清單、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
 - 規格檔格式要變時，先改 suanomics 的產生器與它的 `docs/prompt-specs/README.md`〈格式〉，再改 `src/spec/parse-spec.ts`；解析器認不出的結構丟錯，不猜（HIGH）
 **LLM 與花費**
 - 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured`，不在別處直接呼叫 `ai` 套件的 `generateText`（HIGH）
