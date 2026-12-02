@@ -11,7 +11,7 @@ describe('readCustomText', () => {
     writeFileSync(p, '# Hello', 'utf8')
     const result = readCustomText({ filePath: p })
     expect(result.content).toBe('# Hello')
-    expect(result.localPath).toBe(p)
+    expect(result.localPath).toBe('notes.md')
   })
 
   it('throws on missing file', () => {

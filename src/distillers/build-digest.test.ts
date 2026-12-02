@@ -99,9 +99,9 @@ describe('toDigest：框架出處', () => {
     expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://raw.githubusercontent.com/o/r/main/SKILL.md' }])
   })
 
-  it('文字檔來源的出處是本機路徑', () => {
-    const d = toDigest(response([frame()]), { sourceSlug: 'c', sourceKind: 'custom-text', rawSourceRef: { localPath: '/notes/a.md' } })
-    expect(d.analystFrames[0]?.sources).toEqual([{ url: '/notes/a.md' }])
+  it('文字檔來源的出處沿用 rawSourceRef 的檔名', () => {
+    const d = toDigest(response([frame()]), { sourceSlug: 'c', sourceKind: 'custom-text', rawSourceRef: { localPath: 'a.md' } })
+    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'a.md' }])
   })
 
   it('保留引述來源與出處不明標記', () => {

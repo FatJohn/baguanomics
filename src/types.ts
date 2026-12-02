@@ -48,7 +48,7 @@ export type CustomSourceConfig = z.infer<typeof CustomSourceConfigSchema>
 
 // --- Digest ---
 
-// 逐字稿的出處是影片網址加起訖秒數與發布時間（null＝不明）；skill markdown 與文字檔只有檔案網址或本機路徑，不帶秒數與發布時間。
+// 逐字稿的出處是影片網址加起訖秒數與發布時間（null＝不明）；skill markdown 是檔案網址、文字檔只有檔名，不帶秒數與發布時間。
 const FrameSourceSchema = z.object({
   url: z.string().min(1),
   startSec: z.number().int().nonnegative().optional(),

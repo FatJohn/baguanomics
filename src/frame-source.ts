@@ -7,7 +7,7 @@ function clock(totalSec: number): string {
   return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`
 }
 
-// 影片出處要能點了直接跳到那一段，所以網址帶 t 參數；本機路徑不是 URL，原樣輸出。
+// 影片出處要能點了直接跳到那一段，所以網址帶 t 參數；文字檔的檔名不是 URL，原樣輸出。
 function link(source: FrameSource): string {
   if (source.startSec === undefined || !URL.canParse(source.url))
     return source.url

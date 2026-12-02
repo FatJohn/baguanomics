@@ -1,4 +1,5 @@
 import type { AnalystFrame, Digest, MergedDraft, SourceSpec } from './types.js'
+import { basename } from 'node:path'
 import { distance } from 'fastest-levenshtein'
 import { formatFrameSources } from './frame-source.js'
 import { MergedDraftSchema } from './types.js'
@@ -221,8 +222,11 @@ export function mergeDigests(digests: Digest[], opts?: { sources?: SourceSpec[] 
     },
   }))
 
-  // sources: 從 opts 或從 digests 推導
-  const sources: SourceSpec[] = opts?.sources ?? []
+  // sources: 從 opts 或從 digests 推導；文字檔的路徑只留檔名，理由同 readCustomText。
+  const sources: SourceSpec[] = (opts?.sources ?? []).map(s =>
+    s.kind === 'custom-text' && typeof s.config.filePath === 'string'
+      ? { ...s, config: { ...s.config, filePath: basename(s.config.filePath) } }
+      : s)
 
   const rawDraft = {
     generatedAt,
