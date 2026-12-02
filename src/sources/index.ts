@@ -50,13 +50,14 @@ async function dispatchCustom(spec: SourceSpec, ctx: DistillContext): Promise<Di
   })
 }
 
+// 直播頁的「3 個月前」只夠排序，出處要的發布日讀影片頁；讀不到就標不明，不拿相對時間估的日期充數。
 async function toTranscriptInput(v: VideoRef): Promise<TranscriptInput> {
-  const t = await fetchTranscript(v.videoId)
+  const [t, ref] = await Promise.all([fetchTranscript(v.videoId), fetchVideoRef(v.videoId, v.durationSec, null)])
   return {
     episodeId: v.videoId,
     title: v.title,
     url: v.url,
-    publishedAt: v.publishedAt,
+    publishedAt: ref.publishedAt,
     durationSec: v.durationSec,
     transcriptText: t.text,
   }
@@ -69,7 +70,7 @@ async function videoInputFromUrl(url: string): Promise<TranscriptInput> {
     throw new Error(`不是可辨識的 YouTube 影片網址：${url}`)
   const t = await fetchTranscript(videoId)
   const durationSec = t.segments.at(-1)?.offsetSec ?? 0
-  const ref = await fetchVideoRef(videoId, durationSec, new Date().toISOString())
+  const ref = await fetchVideoRef(videoId, durationSec, null)
   return {
     episodeId: videoId,
     title: ref.title,

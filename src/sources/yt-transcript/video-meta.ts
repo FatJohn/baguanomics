@@ -26,7 +26,7 @@ function decodeEntities(s: string): string {
 export async function fetchVideoRef(
   videoId: string,
   durationSec: number,
-  fallbackPublishedAt: string,
+  fallbackPublishedAt: string | null,
   fetchImpl: typeof fetch = fetch,
 ): Promise<VideoRef> {
   const url = `https://www.youtube.com/watch?v=${videoId}`

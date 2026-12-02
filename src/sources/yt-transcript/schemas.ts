@@ -155,7 +155,7 @@ export const EpisodeL3Schema = z.object({
   episodeId: z.string(),
   title: z.string(),
   url: z.string().url(),
-  publishedAt: z.string().datetime(),
+  publishedAt: z.string().datetime().nullable(),
   durationSec: z.number().int().nonnegative(),
   segmenter: SegmenterOutputSchema,
   events: z.array(EventSchema),

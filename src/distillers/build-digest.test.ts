@@ -13,15 +13,20 @@ function response(frames: ResponseFrame[]): DigestResponse {
 }
 
 const episodes = [
-  { episodeId: 'vidA', url: 'https://www.youtube.com/watch?v=vidA', durationSec: 0 },
-  { episodeId: 'vidB', url: 'https://www.youtube.com/watch?v=vidB', durationSec: 0 },
+  { episodeId: 'vidA', url: 'https://www.youtube.com/watch?v=vidA', durationSec: 0, publishedAt: '2026-11-20T08:30:00.000Z' },
+  { episodeId: 'vidB', url: 'https://www.youtube.com/watch?v=vidB', durationSec: 0, publishedAt: null },
 ]
 const ytMeta = { sourceSlug: 'yt', sourceKind: 'yt-transcript' as const, rawSourceRef: { url: 'https://www.youtube.com/watch?v=vidA' }, episodes }
 
 describe('toDigest：框架出處', () => {
-  it('逐字稿來源把 sourceRefs 的 episodeId 換成影片網址並保留起訖秒數', () => {
+  it('逐字稿來源把 sourceRefs 的 episodeId 換成影片網址並保留起訖秒數與發布時間', () => {
+    const d = toDigest(response([frame({ sourceRefs: [{ episodeId: 'vidA', startSec: 120, endSec: 300 }] })]), ytMeta)
+    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 120, endSec: 300, publishedAt: '2026-11-20T08:30:00.000Z' }])
+  })
+
+  it('發布時間不明的集數，出處的發布時間是 null，不填執行當下的時間', () => {
     const d = toDigest(response([frame({ sourceRefs: [{ episodeId: 'vidB', startSec: 120, endSec: 300 }] })]), ytMeta)
-    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidB', startSec: 120, endSec: 300 }])
+    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidB', startSec: 120, endSec: 300, publishedAt: null }])
   })
 
   it('多集合併的框架列出每一集的出處', () => {
@@ -41,7 +46,7 @@ describe('toDigest：框架出處', () => {
       { episodeId: 'vidA', startSec: 50, endSec: 40 },
       { episodeId: 'vidA', startSec: 60, endSec: 70 },
     ] })]), ytMeta)
-    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 60, endSec: 70 }])
+    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 60, endSec: 70, publishedAt: '2026-11-20T08:30:00.000Z' }])
   })
 
   it('沒有有效出處的框架丟掉，其餘照留', () => {
@@ -58,7 +63,7 @@ describe('toDigest：框架出處', () => {
 
   it('起訖同一秒的出處照收', () => {
     const d = toDigest(response([frame({ sourceRefs: [{ episodeId: 'vidA', startSec: 754, endSec: 754 }] })]), ytMeta)
-    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 754, endSec: 754 }])
+    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://www.youtube.com/watch?v=vidA', startSec: 754, endSec: 754, publishedAt: '2026-11-20T08:30:00.000Z' }])
   })
 
   it('episodeId 寫成影片網址時仍對得上該集', () => {

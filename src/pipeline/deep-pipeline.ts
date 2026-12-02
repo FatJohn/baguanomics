@@ -16,7 +16,8 @@ export interface TranscriptInput {
   episodeId: string
   title: string
   url: string
-  publishedAt: string
+  /** null＝發布時間不明。 */
+  publishedAt: string | null
   durationSec: number
   transcriptText: string
 }

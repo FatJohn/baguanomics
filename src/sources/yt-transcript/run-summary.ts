@@ -29,7 +29,7 @@ export function buildRunSummaryMarkdown(input: RunSummaryInput): string {
 ${episodes.map(ep => `
 ### ${ep.episodeId} · ${ep.title}
 - URL: ${ep.url}
-- Published: ${ep.publishedAt}
+- Published: ${ep.publishedAt ?? '發布時間不明'}
 - Duration: ${Math.floor(ep.durationSec / 60)} min
 - Segmenter dropped: joke ${ep.segmenter.droppedMinutes.joke}m, ad ${ep.segmenter.droppedMinutes.ad}m, chitchat ${ep.segmenter.droppedMinutes.chitchat}m
 - Events: ${ep.events.length} · Sources: ${ep.citedSources.length} · Entities: ${ep.entities.length}
