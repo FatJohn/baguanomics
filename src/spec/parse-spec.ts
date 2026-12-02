@@ -4,7 +4,6 @@
  * - `- agent: \`<name>\``、`- frame-style: \`<style>\`` 兩行基本資料
  * - `## 現行 prompt` 底下每個 `### \`<EXPORT_NAME>\`` 接一個至少五個反引號的 text fence
  * - `### 禁用語`、`### 抽象評價贅詞` 底下的 `- ` 條列
- * - `### 走向暗示詞` 底下的 `- ` 條列；frame-style 不是 `none` 的規格檔必須有這段且至少一條
  */
 
 export const FRAME_STYLES = ['decomposer', 'analyst', 'synthesizer', 'none'] as const
@@ -21,7 +20,6 @@ export interface PromptSpec {
   prompts: SpecPrompt[]
   forbiddenPhrases: string[]
   garnishTerms: string[]
-  directionHintTerms: string[]
 }
 
 function meta(lines: string[], key: string, file: string): string {
@@ -92,22 +90,6 @@ function bullets(lines: string[], fenced: boolean[], heading: string): string[] 
   return out
 }
 
-const DIRECTION_HINT_HEADING = '### 走向暗示詞'
-
-function parseDirectionHintTerms(lines: string[], fenced: boolean[], frameStyle: FrameStyle, file: string): string[] {
-  if (frameStyle === 'none')
-    return bullets(lines, fenced, DIRECTION_HINT_HEADING)
-  if (!sectionRange(lines, fenced, DIRECTION_HINT_HEADING))
-    throw new Error(`${file}: 找不到「${DIRECTION_HINT_HEADING}」段`)
-  // 詞表用 includes 比對，空字串會讓每條框架都被標記，所以空白條列丟錯而不是略過。
-  const terms = bullets(lines, fenced, DIRECTION_HINT_HEADING).map(t => t.trim())
-  if (terms.includes(''))
-    throw new Error(`${file}: 「${DIRECTION_HINT_HEADING}」段有空白條列`)
-  if (terms.length === 0)
-    throw new Error(`${file}: 「${DIRECTION_HINT_HEADING}」段沒有 \`- \` 條列`)
-  return terms
-}
-
 function parsePrompts(lines: string[], fenced: boolean[], file: string): SpecPrompt[] {
   const range = sectionRange(lines, fenced, '## 現行 prompt')
   if (!range)
@@ -142,6 +124,5 @@ export function parsePromptSpec(markdown: string, file = 'spec'): PromptSpec {
     prompts: parsePrompts(lines, fenced, file),
     forbiddenPhrases: bullets(lines, fenced, '### 禁用語'),
     garnishTerms: bullets(lines, fenced, '### 抽象評價贅詞'),
-    directionHintTerms: parseDirectionHintTerms(lines, fenced, frameStyle, file),
   }
 }

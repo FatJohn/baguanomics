@@ -1,7 +1,7 @@
 import type { CaptionCheck } from '../sources/yt-transcript/caption-check.js'
 import type { Digest } from '../types.js'
 import type { DistillOpts } from './prompt-research-distill.js'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
@@ -130,6 +130,26 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     await runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 100, dryRun: true }))
 
     expect(dispatchSourceMock).not.toHaveBeenCalled()
+  })
+
+  it('規格檔沒有走向暗示詞段時 --dry-run 照常印出估算', async () => {
+    const specsDir = mkdtempSync(join(tmpdir(), 'prd-cli-specs-'))
+    try {
+      for (const name of readdirSync(SPECS_DIR)) {
+        const text = readFileSync(join(SPECS_DIR, name), 'utf8')
+        writeFileSync(join(specsDir, name), text.replace(/### 走向暗示詞[\s\S]*$/, ''), 'utf8')
+      }
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {})
+      const { runDistill } = await import('./prompt-research-distill.js')
+
+      await runDistill(baseOpts(outDir, { specs: specsDir, file: '/tmp/x.txt', dryRun: true }))
+
+      const printed = JSON.parse(String(log.mock.calls[0]?.[0]))
+      expect(printed.forbiddenPhrases).toBeGreaterThan(0)
+    }
+    finally {
+      rmSync(specsDir, { recursive: true, force: true })
+    }
   })
 
   it('dispatchSource 失敗時仍寫出 llm-usage.json', async () => {

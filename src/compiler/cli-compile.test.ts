@@ -94,13 +94,16 @@ describe('runCompile', () => {
     expect(readFileSync(join(result.outDir, 'items/F02.md'), 'utf8')).not.toContain('走向暗示')
   })
 
-  it('規格檔缺走向暗示詞段時丟錯並指出是哪個檔', async () => {
+  it('規格檔沒有走向暗示詞段時照常產出候選與項目', async () => {
     const specsDir = mkdtempSync(join(tmpdir(), 'cli-compile-specs-'))
     try {
-      for (const name of readdirSync(SPECS_DIR)) copyFileSync(join(SPECS_DIR, name), join(specsDir, name))
-      const target = join(specsDir, 'synthesizer.md')
-      writeFileSync(target, readFileSync(target, 'utf8').replace(/### 走向暗示詞[\s\S]*$/, ''), 'utf8')
-      await expect(runCompile({ runDir, specsDir })).rejects.toThrow(`${target}: 找不到「### 走向暗示詞」段`)
+      for (const name of readdirSync(SPECS_DIR)) {
+        const text = readFileSync(join(SPECS_DIR, name), 'utf8')
+        writeFileSync(join(specsDir, name), text.replace(/### 走向暗示詞[\s\S]*$/, ''), 'utf8')
+      }
+      const result = await runCompile({ runDir, specsDir })
+      expect(result.candidates.map(c => c.agent)).toEqual(['analyst-tier1', 'synthesizer'])
+      expect(existsSync(join(result.outDir, 'items.md'))).toBe(true)
     }
     finally {
       rmSync(specsDir, { recursive: true, force: true })
