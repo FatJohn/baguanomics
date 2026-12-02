@@ -1,8 +1,17 @@
 import type { TranscriptInput } from './deep-pipeline.js'
-import { describe, expect, it } from 'vitest'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { describe, expect, it, vi } from 'vitest'
 import { TEST_YT_VARS } from '../__fixtures__/forbidden-phrases.js'
+import { callStructured } from '../llm.js'
 import { LENS_CONCURRENCY } from '../sources/yt-transcript/lens-extractors.js'
-import { EPISODE_CONCURRENCY } from './deep-pipeline.js'
+import { EPISODE_CONCURRENCY, runDeepPipeline } from './deep-pipeline.js'
+
+vi.mock('../llm.js', async importOriginal => ({
+  ...(await importOriginal<typeof import('../llm.js')>()),
+  callStructured: vi.fn(),
+}))
 
 describe('transcriptInput shape', () => {
   it('accepts the canonical TranscriptInput shape', () => {
@@ -41,5 +50,19 @@ describe('deep pipeline 尖峰並行上限', () => {
   // apps/server 那邊的估算測試才發現。
   it('兩層巢狀並行（episode × lens）的乘積不超過 10', () => {
     expect(EPISODE_CONCURRENCY * LENS_CONCURRENCY).toBeLessThanOrEqual(10)
+  })
+})
+
+describe('runDeepPipeline：0 集', () => {
+  it('沒有任何一集時丟錯，且不呼叫 LLM（consolidator 與 distill 都不跑）', async () => {
+    const runDir = mkdtempSync(join(tmpdir(), 'deep-empty-'))
+    try {
+      const spec = { kind: 'yt-transcript', slug: 'empty-src', displayName: 'd', pipeline: 'deep', config: {} } as const
+      await expect(runDeepPipeline([], spec, runDir, TEST_YT_VARS)).rejects.toThrow(/empty-src.*沒有可蒸餾的集數/)
+      expect(vi.mocked(callStructured)).not.toHaveBeenCalled()
+    }
+    finally {
+      rmSync(runDir, { recursive: true, force: true })
+    }
   })
 })

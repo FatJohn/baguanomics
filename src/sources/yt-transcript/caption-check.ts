@@ -119,3 +119,27 @@ export function pinCheckedVideos(specs: readonly SourceSpec[], checks: readonly 
   }
   return out
 }
+
+export interface EmptySource { slug: string, reason: string }
+
+const EMPTY_SOURCE_REASON = '選集後沒有可蒸餾的集數'
+
+/**
+ * checkCaptions 對每個 YouTube 來源的每支影片都回一筆，沒有任何一筆就是 0 集；
+ * 這種來源若照跑，consolidator 與 distill 仍會各呼叫一次 LLM。
+ */
+export function splitEmptySources(specs: readonly SourceSpec[], checks: readonly CaptionCheck[]): { kept: SourceSpec[], empty: EmptySource[] } {
+  const kept: SourceSpec[] = []
+  const empty: EmptySource[] = []
+  for (const spec of specs) {
+    if (spec.kind === 'yt-transcript' && !checks.some(c => c.slug === spec.slug))
+      empty.push({ slug: spec.slug, reason: EMPTY_SOURCE_REASON })
+    else
+      kept.push(spec)
+  }
+  return { kept, empty }
+}
+
+export function formatEmptySource(e: EmptySource): string {
+  return `${e.slug}：${e.reason}`
+}
