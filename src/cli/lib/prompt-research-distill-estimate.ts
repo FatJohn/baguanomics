@@ -30,9 +30,6 @@ function episodeCount(spec: SourceSpec): number {
 
 function ytTerms(spec: SourceSpec): { terms: LlmRunTerm[], peak: number } {
   const count = episodeCount(spec)
-  // runDeepPipeline 對 0 集直接丟錯，consolidator 與 distill 都不會跑。
-  if (count === 0)
-    return { terms: [], peak: 1 }
   const perEpisode = SEGMENTER_MAX_ATTEMPTS + LENS_COUNT * LENS_MAX_ATTEMPTS
   return {
     terms: [

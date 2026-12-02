@@ -122,7 +122,7 @@ export function pinCheckedVideos(specs: readonly SourceSpec[], checks: readonly 
 
 export interface EmptySource { slug: string, reason: string }
 
-const EMPTY_SOURCE_REASON = '選集後沒有可蒸餾的集數（直播頁上 0 集）'
+const EMPTY_SOURCE_REASON = '選集後沒有可蒸餾的集數'
 
 /**
  * checkCaptions 對每個 YouTube 來源的每支影片都回一筆，沒有任何一筆就是 0 集；
