@@ -1,6 +1,5 @@
 import type { LoadedSpec } from '../spec/load-specs.js'
 import type { MergedDraft } from '../types.js'
-import type { DirectionHintDetector } from './research-block.js'
 import { unifiedDiff } from './line-diff.js'
 import { buildResearchBlock } from './research-block.js'
 
@@ -13,7 +12,6 @@ export interface CompiledCandidate {
   droppedFrames: number
   droppedTerms: number
   unsourcedFrames: number
-  directionHintFrames: number
 }
 
 /**
@@ -23,13 +21,12 @@ export interface CompiledCandidate {
 export function compileCandidates(
   specs: readonly LoadedSpec[],
   draft: MergedDraft,
-  detectDirectionHints?: DirectionHintDetector,
 ): CompiledCandidate[] {
   const out: CompiledCandidate[] = []
   for (const spec of specs) {
     if (spec.frameStyle === 'none')
       continue
-    const block = buildResearchBlock(draft, spec, detectDirectionHints)
+    const block = buildResearchBlock(draft, spec)
     for (const prompt of spec.prompts) {
       const candidate = `${prompt.text}\n\n${block.text}`
       out.push({
@@ -44,7 +41,6 @@ export function compileCandidates(
         droppedFrames: block.droppedFrames,
         droppedTerms: block.droppedTerms,
         unsourcedFrames: block.unsourcedFrames,
-        directionHintFrames: block.directionHintFrames,
       })
     }
   }

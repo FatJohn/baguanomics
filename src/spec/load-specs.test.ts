@@ -32,6 +32,6 @@ describe('unionForbiddenPhrases', () => {
   })
 
   it('全部規格檔都沒有禁用語時拒絕', () => {
-    expect(() => unionForbiddenPhrases([{ agent: 'a', frameStyle: 'none', prompts: [], forbiddenPhrases: [], garnishTerms: [], directionHintTerms: [] }])).toThrow(/沒有任何禁用語/)
+    expect(() => unionForbiddenPhrases([{ agent: 'a', frameStyle: 'none', prompts: [], forbiddenPhrases: [], garnishTerms: [] }])).toThrow(/沒有任何禁用語/)
   })
 })

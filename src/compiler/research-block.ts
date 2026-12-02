@@ -9,7 +9,7 @@ import { collectFramesFromDraft } from './collect.js'
  * 把 distill 的 frames／vocabulary／redFlags 依規格檔的 frame-style 排成一段，接在現行 prompt 後面。
  * 各 style 渲染哪些欄位沿用 v0 的 decomposer／analyst／synthesizer builder；v0 寫死的角色說明
  * 由規格檔的現行 prompt 取代。帶禁用語或個股方向組合的 frame 與術語整條丟掉，不讓候選 prompt
- * 夾帶違規字眼；偵測到走向暗示的 frame 也不放，留給逐條項目標出理由讓人改寫；redFlags 本身就是「不得這樣寫」的規則，會引用禁用語，所以不過濾。
+ * 夾帶違規字眼；redFlags 本身就是「不得這樣寫」的規則，會引用禁用語，所以不過濾。
  */
 
 export interface ResearchBlock {
@@ -18,14 +18,7 @@ export interface ResearchBlock {
   droppedTerms: number
   /** 留下的框架中標為出處不明的條數。 */
   unsourcedFrames: number
-  /** 沒被禁用語擋下、但因走向暗示沒放進來的框架條數。 */
-  directionHintFrames: number
 }
-
-/** 回傳框架暗示價格走向的理由，沒有則回空陣列。 */
-export type DirectionHintDetector = (frame: CollectedFrame) => string[]
-
-export const noDirectionHints: DirectionHintDetector = () => []
 
 export function violates(text: string, forbidden: readonly string[]): boolean {
   return containsForbiddenPhrase(text, forbidden).hit || containsTickerDirection(text).hit
@@ -73,14 +66,9 @@ function vocabularyLines(draft: MergedDraft, spec: PromptSpec): { lines: string[
   return { lines, dropped: terms.length - kept.length }
 }
 
-export function buildResearchBlock(
-  draft: MergedDraft,
-  spec: PromptSpec,
-  detectDirectionHints: DirectionHintDetector = noDirectionHints,
-): ResearchBlock {
+export function buildResearchBlock(draft: MergedDraft, spec: PromptSpec): ResearchBlock {
   const allFrames = collectFramesFromDraft(draft)
-  const compliant = allFrames.filter(f => !violates(frameText(f), spec.forbiddenPhrases))
-  const frames = compliant.filter(f => detectDirectionHints(f).length === 0)
+  const frames = allFrames.filter(f => !violates(frameText(f), spec.forbiddenPhrases))
   const vocab = vocabularyLines(draft, spec)
 
   const out: string[] = ['## 研究素材補充（baguanomics）']
@@ -96,9 +84,8 @@ export function buildResearchBlock(
   }
   return {
     text: out.join('\n'),
-    droppedFrames: allFrames.length - compliant.length,
+    droppedFrames: allFrames.length - frames.length,
     droppedTerms: vocab.dropped,
     unsourcedFrames: frames.filter(f => f.unsourcedClaim).length,
-    directionHintFrames: compliant.length - frames.length,
   }
 }
