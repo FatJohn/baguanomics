@@ -88,6 +88,11 @@ const PROXIMITY = 25
 
 // 數字緊接這些單位後綴 → 是跌點/價格/年月日、不是股號、不列入 ticker
 const UNIT_SUFFIXES = new Set(['點', '元', '%', '％', '年', '月', '日', '檔', '萬', '億', '倍', '季'])
+// baguanomics 的 consolidator 會把出處寫成「segmentRef 1140–1220 秒」，四位數秒數會被當成股號；
+// 帶秒數單位（含區間或並列的前一個數字）或接在出處欄位名後的數字不列入 ticker。
+// 區間另一端限 4 到 6 位，「2330 到 3 秒」不算；秒後接殺、拉、漲這類盤面用語（秒殺、秒拉漲停）時數字仍可能是股號。
+const SECONDS_AFTER = /^(?:\s*(?:[-–—~～至到、,，]|to)\s*\d{4,6})?(?:\s*秒(?![殺拉漲跌買賣進出噴停單])|s(?![a-z\d]))/
+const SECONDS_FIELD_BEFORE = /(?:start_?sec|end_?sec|segment_?ref)[\s"':：=（([]*(?:\d+\s*(?:[-–—~～至到、,，]|to)\s*)?$/i
 
 export interface TickerDirectionMatch {
   hit: boolean
@@ -108,6 +113,8 @@ function findTickers(text: string): Position[] {
     const end = match.index + match[0].length
     const nextChar = text[end]
     if (nextChar !== undefined && UNIT_SUFFIXES.has(nextChar))
+      continue
+    if (SECONDS_AFTER.test(text.slice(end, end + 24)) || SECONDS_FIELD_BEFORE.test(text.slice(Math.max(0, match.index - 40), match.index)))
       continue
     positions.push({ start: match.index, end, value: match[0] })
   }
