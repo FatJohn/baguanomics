@@ -139,23 +139,3 @@ describe('buildResearchBlock：框架出處', () => {
     expect(block.unsourcedFrames).toBe(0)
   })
 })
-
-describe('buildResearchBlock：走向暗示', () => {
-  it('偵測到走向暗示的框架不放進研究素材段，條數另計，不算進禁用語擋下的條數', () => {
-    const block = buildResearchBlock(baseDraft, spec(), f => (f.name === 'ratio-check' ? ['「見頂」：x'] : []))
-    expect(block.text).toContain('5-phase scoping workflow')
-    expect(block.text).not.toContain('ratio-check')
-    expect(block.directionHintFrames).toBe(1)
-    expect(block.droppedFrames).toBe(0)
-  })
-
-  it('同時帶禁用語與走向暗示的框架只算進禁用語擋下的條數', () => {
-    const draft = withFrame(baseDraft, 1, { description: '建議買' })
-    const block = buildResearchBlock(draft, spec(), f => (f.name === 'ratio-check' ? ['「見頂」：x'] : []))
-    expect([block.droppedFrames, block.directionHintFrames]).toEqual([1, 0])
-  })
-
-  it('沒給偵測函式時走向暗示條數為 0', () => {
-    expect(buildResearchBlock(baseDraft, spec()).directionHintFrames).toBe(0)
-  })
-})

@@ -118,24 +118,6 @@ describe('buildItems', () => {
   })
 })
 
-describe('buildItems 的走向暗示', () => {
-  const flagRatio = (f: { name: string }) => (f.name === 'ratio-check' ? ['「見頂」：價格可能已見頂'] : [])
-
-  it('偵測到走向暗示的框架仍出項目，帶理由；其他項目為空陣列', () => {
-    const items = buildItems(twoAgents, baseDraft, flagRatio)
-    expect(items.map(i => [i.id, i.directionHints])).toEqual([
-      ['F01', []],
-      ['F02', ['「見頂」：價格可能已見頂']],
-      ['T01', []],
-      ['R01', []],
-    ])
-  })
-
-  it('沒給偵測函式時每個項目都沒有走向暗示', () => {
-    expect(buildItems(twoAgents, baseDraft).every(i => i.directionHints.length === 0)).toBe(true)
-  })
-})
-
 describe('renderItemFile', () => {
   it('單一項目檔有編號標題、來源 slug、適用 agent 與本文', () => {
     const [f01] = buildItems(twoAgents, baseDraft)
@@ -160,14 +142,6 @@ describe('renderItemFile', () => {
     expect(renderItemFile(f01).split('\n')[0]).toBe('# F01 A B')
   })
 
-  it('有走向暗示的項目在中繼資料列出理由，沒有的不出這一行', () => {
-    const [f01, f02] = buildItems(twoAgents, baseDraft, f => (f.name === 'ratio-check' ? ['「見頂」：甲', '「修復」：乙'] : []))
-    if (!f01 || !f02)
-      throw new Error('沒有項目')
-    expect(renderItemFile(f02)).toContain('- 適用 agent：analyst-tier1、synthesizer\n- 走向暗示（沒有放進候選 prompt）：「見頂」：甲；「修復」：乙\n')
-    expect(renderItemFile(f01)).not.toContain('走向暗示')
-  })
-
   it('紅線項目標成紅線類型', () => {
     const red = buildItems(twoAgents, baseDraft).find(i => i.kind === 'redFlag')
     if (!red)
@@ -181,18 +155,11 @@ describe('renderItemsTable', () => {
     const table = renderItemsTable(buildItems(twoAgents, baseDraft))
     expect(table).toContain('決定欄填：採用／改寫後採用／不採用')
     expect(table).toContain('重跑 compile 會整個重建 compiled/，本檔與編號都會重產；填之前先把整個 compiled/ 複製一份，在副本填')
-    expect(table).toContain('| [R01](items/R01.md) | 紅線 | 個股 ticker + 方向性動詞 — 禁 | skill-financial-analyst | synthesizer |  |  |')
-    expect(table).toContain('| 編號 | 類型 | 項目 | 來源 | 適用 agent | 走向暗示 | 決定 |')
-    expect(table).toContain('| [F01](items/F01.md) | 框架 | 5-phase scoping workflow | skill-financial-analyst | analyst-tier1、synthesizer |  |  |')
-    expect(table).toContain('| [T01](items/T01.md) | 用詞 | 配置比重提升 | skill-financial-analyst | analyst-tier1、synthesizer |  |  |')
+    expect(table).toContain('| [R01](items/R01.md) | 紅線 | 個股 ticker + 方向性動詞 — 禁 | skill-financial-analyst | synthesizer |  |')
+    expect(table).toContain('| 編號 | 類型 | 項目 | 來源 | 適用 agent | 決定 |')
+    expect(table).toContain('| [F01](items/F01.md) | 框架 | 5-phase scoping workflow | skill-financial-analyst | analyst-tier1、synthesizer |  |')
+    expect(table).toContain('| [T01](items/T01.md) | 用詞 | 配置比重提升 | skill-financial-analyst | analyst-tier1、synthesizer |  |')
     expect(table.split('\n').filter(l => l.startsWith('| ['))).toHaveLength(4)
-  })
-
-  it('走向暗示欄列出理由並說明這些框架沒有放進候選 prompt', () => {
-    const items = buildItems(twoAgents, baseDraft, f => (f.name === 'ratio-check' ? ['「見頂」：a|b', '「修復」：c'] : []))
-    const table = renderItemsTable(items)
-    expect(table).toContain('| [F02](items/F02.md) | 框架 | ratio-check | skill-financial-analyst | analyst-tier1、synthesizer | 「見頂」：a\\|b；「修復」：c |  |')
-    expect(table).toContain('走向暗示欄有內容的框架沒有放進候選 prompt')
   })
 
   it('項目名稱裡的直線與換行不弄壞表格', () => {
