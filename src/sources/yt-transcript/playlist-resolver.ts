@@ -29,17 +29,19 @@ export function parseStreamsHtml(html: string): VideoRef[] {
     return []
   }
 
+  // 整頁共用同一個「現在」：每支各取一次的話，時鐘跳動會讓同樣「1 年前」的影片排序顛倒。
+  const now = new Date()
   const videos: VideoRef[] = []
-  walk(data, videos)
+  walk(data, videos, now)
   return videos
 }
 
-function walk(node: unknown, out: VideoRef[]): void {
+function walk(node: unknown, out: VideoRef[], now: Date): void {
   if (node === null || typeof node !== 'object')
     return
 
   if (Array.isArray(node)) {
-    for (const item of node) walk(item, out)
+    for (const item of node) walk(item, out, now)
     return
   }
 
@@ -47,7 +49,7 @@ function walk(node: unknown, out: VideoRef[]): void {
 
   // 新結構（2026 中起）：YouTube 以 lockupViewModel 取代 videoRenderer
   if (isObject(obj.lockupViewModel)) {
-    const video = parseLockupViewModel(obj.lockupViewModel)
+    const video = parseLockupViewModel(obj.lockupViewModel, now)
     if (video)
       out.push(video)
   }
@@ -64,14 +66,14 @@ function walk(node: unknown, out: VideoRef[]): void {
         videoId,
         title,
         url: `https://www.youtube.com/watch?v=${videoId}`,
-        publishedAt: estimatePublishedAt(publishedText),
+        publishedAt: estimatePublishedAt(publishedText, now),
         durationSec: duration,
       })
     }
   }
 
   for (const key of Object.keys(obj)) {
-    walk(obj[key], out)
+    walk(obj[key], out, now)
   }
 }
 
@@ -79,7 +81,7 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-function parseLockupViewModel(lockup: Record<string, unknown>): VideoRef | null {
+function parseLockupViewModel(lockup: Record<string, unknown>, now: Date): VideoRef | null {
   // 只收影片型 lockup（排除 playlist / channel 等其他 contentType）
   if (lockup.contentType !== 'LOCKUP_CONTENT_TYPE_VIDEO')
     return null
@@ -96,7 +98,7 @@ function parseLockupViewModel(lockup: Record<string, unknown>): VideoRef | null 
     videoId,
     title,
     url: `https://www.youtube.com/watch?v=${videoId}`,
-    publishedAt: estimatePublishedAt(extractLockupPublishedText(lockup.metadata)),
+    publishedAt: estimatePublishedAt(extractLockupPublishedText(lockup.metadata), now),
     durationSec: parseDuration(extractLockupDuration(lockup.contentImage)),
   }
 }
@@ -194,23 +196,32 @@ function parseDuration(text: string): number {
   return 0
 }
 
+// 3/31 往回一個月直接 setUTCMonth 會變 2/31、溢位成 3/3，所以日子夾到目標月的最後一天。
+function subtractMonths(d: Date, months: number): void {
+  const day = d.getUTCDate()
+  d.setUTCDate(1)
+  d.setUTCMonth(d.getUTCMonth() - months)
+  const lastDay = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 0)).getUTCDate()
+  d.setUTCDate(Math.min(day, lastDay))
+}
+
 const RELATIVE_UNITS: ReadonlyArray<[RegExp, (d: Date, n: number) => void]> = [
   [/(\d+)\s*(?:second|秒)/, (d, n) => d.setUTCSeconds(d.getUTCSeconds() - n)],
   [/(\d+)\s*(?:minute|分鐘)/, (d, n) => d.setUTCMinutes(d.getUTCMinutes() - n)],
   [/(\d+)\s*(?:hour|小時)/, (d, n) => d.setUTCHours(d.getUTCHours() - n)],
   [/(\d+)\s*(?:day|天)/, (d, n) => d.setUTCDate(d.getUTCDate() - n)],
   [/(\d+)\s*(?:week|週)/, (d, n) => d.setUTCDate(d.getUTCDate() - 7 * n)],
-  [/(\d+)\s*(?:month|個月)/, (d, n) => d.setUTCMonth(d.getUTCMonth() - n)],
-  [/(\d+)\s*(?:year|年)/, (d, n) => d.setUTCFullYear(d.getUTCFullYear() - n)],
+  [/(\d+)\s*(?:month|個月)/, (d, n) => subtractMonths(d, n)],
+  [/(\d+)\s*(?:year|年)/, (d, n) => subtractMonths(d, 12 * n)],
 ]
 
 // 直播頁只給「3 天前」這類相對文字（中英都有）；認不出就回 null，不拿執行當下冒充發布時間。
-function estimatePublishedAt(text: string): string | null {
+function estimatePublishedAt(text: string, now: Date): string | null {
   for (const [pattern, subtract] of RELATIVE_UNITS) {
     const n = text.match(pattern)?.[1]
     if (n === undefined)
       continue
-    const date = new Date()
+    const date = new Date(now)
     subtract(date, Number.parseInt(n, 10))
     return date.toISOString()
   }

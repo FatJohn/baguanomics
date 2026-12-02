@@ -52,8 +52,7 @@ async function dispatchCustom(spec: SourceSpec, ctx: DistillContext): Promise<Di
 
 // 直播頁的「3 個月前」只夠排序，出處要的發布日讀影片頁；讀不到就標不明，不拿相對時間估的日期充數。
 async function toTranscriptInput(v: VideoRef): Promise<TranscriptInput> {
-  const t = await fetchTranscript(v.videoId)
-  const ref = await fetchVideoRef(v.videoId, v.durationSec, null)
+  const [t, ref] = await Promise.all([fetchTranscript(v.videoId), fetchVideoRef(v.videoId, v.durationSec, null)])
   return {
     episodeId: v.videoId,
     title: v.title,

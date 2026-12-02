@@ -94,6 +94,45 @@ describe('發布時間：直播頁的相對時間文字', () => {
   })
 })
 
+function streamsHtml(items: Array<[string, string]>): string {
+  const contents = items.map(([videoId, time]) => ({ richItemRenderer: { content: { lockupViewModel: {
+    contentId: videoId,
+    contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+    metadata: { lockupMetadataViewModel: { title: { content: videoId }, metadata: { contentMetadataViewModel: { metadataRows: [{ metadataParts: [{ text: { content: time } }] }] } } } },
+  } } } }))
+  return `<script>var ytInitialData = ${JSON.stringify({ contents })};</script>`
+}
+
+describe('發布時間：同一個相對時間與月底', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals()
+    vi.useRealTimers()
+  })
+
+  it('相對時間相同的影片保留直播頁順序，解析途中時鐘前進也一樣', () => {
+    const RealDate = Date
+    let tick = 0
+    // 每次取「現在」都比上一次晚 1 ms，模擬解析途中時鐘跳動
+    vi.stubGlobal('Date', class extends RealDate {
+      constructor(...args: [] | [string | number | Date]) {
+        if (args.length === 0)
+          super(RealDate.UTC(2026, 11, 2, 12) + tick++)
+        else
+          super(args[0])
+      }
+    })
+    const html = streamsHtml([['tieA', '1 年前'], ['tieB', '1 年前'], ['tieC', '1 年前']])
+    expect(applySelectionFlags(parseStreamsHtml(html), { count: 2 }).map(v => v.videoId)).toEqual(['tieA', 'tieB'])
+  })
+
+  it('月底往回推一個月落在上個月的最後一天，不溢位到本月', () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-03-31T12:00:00.000Z'))
+    const [video] = parseStreamsHtml(streamsHtml([['endOfMonth', '1 個月前']]))
+    expect(video?.publishedAt).toBe('2026-02-28T12:00:00.000Z')
+  })
+})
+
 describe('applySelectionFlags', () => {
   const videos: VideoRef[] = Array.from({ length: 10 }, (_, i) => ({
     videoId: `vid${i}`,

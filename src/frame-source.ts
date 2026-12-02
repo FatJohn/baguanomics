@@ -17,12 +17,15 @@ function link(source: FrameSource): string {
 }
 
 // 影片頁的 datePublished 帶 YouTube 的時區（例如 -08:00），取 UTC 日期會跟在台灣看到的發布日差一天，所以換成台灣日期。
+// 台灣沒有日光節約，固定加 8 小時再切日期，不靠 ICU 的語系資料。
+const TAIPEI_OFFSET_MS = 8 * 60 * 60 * 1000
+
 function published(publishedAt: string | null | undefined): string | undefined {
   if (publishedAt === undefined)
     return undefined
   if (publishedAt === null)
     return '發布時間不明'
-  return `${new Date(publishedAt).toLocaleDateString('sv-SE', { timeZone: 'Asia/Taipei' })} 發布`
+  return `${new Date(Date.parse(publishedAt) + TAIPEI_OFFSET_MS).toISOString().slice(0, 10)} 發布`
 }
 
 export function formatFrameSources(sources: readonly FrameSource[]): string {
