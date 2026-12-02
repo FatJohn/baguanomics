@@ -60,13 +60,13 @@ describe('buildTranscriptToDigestPrompt 依實際輸入描述素材', () => {
     expect(vi.mocked(distillToDigest).mock.calls[0]?.[1]).toContain('直播 2 集的')
   })
 
-  it('distillTranscriptToDigest 把各集的 episodeId、網址與片長交給出處對照', async () => {
+  it('distillTranscriptToDigest 把各集的 episodeId、網址、片長與發布時間交給出處對照', async () => {
     vi.mocked(distillToDigest).mockClear()
-    const episodes = [{ episodeId: 'a', url: 'https://x.test/a', durationSec: 600, analystFrames: [] }, { episodeId: 'b', url: 'https://x.test/b', durationSec: 0, analystFrames: [] }] as unknown as EpisodeL3[]
+    const episodes = [{ episodeId: 'a', url: 'https://x.test/a', durationSec: 600, publishedAt: '2026-11-20T08:30:00.000Z', analystFrames: [] }, { episodeId: 'b', url: 'https://x.test/b', durationSec: 0, publishedAt: null, analystFrames: [] }] as unknown as EpisodeL3[]
     await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'yt-transcript', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS })
     expect(vi.mocked(distillToDigest).mock.calls[0]?.[3].episodes).toEqual([
-      { episodeId: 'a', url: 'https://x.test/a', durationSec: 600 },
-      { episodeId: 'b', url: 'https://x.test/b', durationSec: 0 },
+      { episodeId: 'a', url: 'https://x.test/a', durationSec: 600, publishedAt: '2026-11-20T08:30:00.000Z' },
+      { episodeId: 'b', url: 'https://x.test/b', durationSec: 0, publishedAt: null },
     ])
   })
 

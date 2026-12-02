@@ -48,11 +48,12 @@ export type CustomSourceConfig = z.infer<typeof CustomSourceConfigSchema>
 
 // --- Digest ---
 
-// 逐字稿的出處是影片網址加起訖秒數；skill markdown 與文字檔只有檔案網址或本機路徑，不帶秒數。
+// 逐字稿的出處是影片網址加起訖秒數與發布時間（null＝不明）；skill markdown 與文字檔只有檔案網址或本機路徑，不帶秒數與發布時間。
 const FrameSourceSchema = z.object({
   url: z.string().min(1),
   startSec: z.number().int().nonnegative().optional(),
   endSec: z.number().int().nonnegative().optional(),
+  publishedAt: z.string().datetime().nullable().optional(),
 }).refine(s => (s.startSec === undefined) === (s.endSec === undefined), {
   message: '出處的 startSec 與 endSec 要同時提供或同時省略',
 }).refine(s => s.startSec === undefined || s.endSec === undefined || s.endSec >= s.startSec, {

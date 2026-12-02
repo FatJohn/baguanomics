@@ -2,7 +2,8 @@ export interface VideoRef {
   videoId: string
   title: string
   url: string
-  publishedAt: string
+  /** null＝直播頁沒有認得出的發布時間文字。 */
+  publishedAt: string | null
   durationSec: number
 }
 
@@ -193,30 +194,36 @@ function parseDuration(text: string): number {
   return 0
 }
 
-function estimatePublishedAt(text: string): string {
-  const now = new Date()
-  // 同時支援英文（X hour/day ago）與繁中（X 小時前 / X 天前）
-  const hourMatch = text.match(/(\d+)\s*(?:hour|小時)/)
-  const dayMatch = text.match(/(\d+)\s*(?:day|天)/)
+const RELATIVE_UNITS: ReadonlyArray<[RegExp, (d: Date, n: number) => void]> = [
+  [/(\d+)\s*(?:second|秒)/, (d, n) => d.setUTCSeconds(d.getUTCSeconds() - n)],
+  [/(\d+)\s*(?:minute|分鐘)/, (d, n) => d.setUTCMinutes(d.getUTCMinutes() - n)],
+  [/(\d+)\s*(?:hour|小時)/, (d, n) => d.setUTCHours(d.getUTCHours() - n)],
+  [/(\d+)\s*(?:day|天)/, (d, n) => d.setUTCDate(d.getUTCDate() - n)],
+  [/(\d+)\s*(?:week|週)/, (d, n) => d.setUTCDate(d.getUTCDate() - 7 * n)],
+  [/(\d+)\s*(?:month|個月)/, (d, n) => d.setUTCMonth(d.getUTCMonth() - n)],
+  [/(\d+)\s*(?:year|年)/, (d, n) => d.setUTCFullYear(d.getUTCFullYear() - n)],
+]
 
-  if (hourMatch) {
-    // eslint-disable-next-line ts/no-non-null-assertion -- hourMatch is non-null (if branch), capture group 1 exists
-    now.setHours(now.getHours() - Number.parseInt(hourMatch[1]!, 10))
+// 直播頁只給「3 天前」這類相對文字（中英都有）；認不出就回 null，不拿執行當下冒充發布時間。
+function estimatePublishedAt(text: string): string | null {
+  for (const [pattern, subtract] of RELATIVE_UNITS) {
+    const n = text.match(pattern)?.[1]
+    if (n === undefined)
+      continue
+    const date = new Date()
+    subtract(date, Number.parseInt(n, 10))
+    return date.toISOString()
   }
-  else if (dayMatch) {
-    // eslint-disable-next-line ts/no-non-null-assertion -- dayMatch is non-null (else-if branch), capture group 1 exists
-    now.setDate(now.getDate() - Number.parseInt(dayMatch[1]!, 10))
-  }
-
-  return now.toISOString()
+  return null
 }
 
 export function applySelectionFlags(
   videos: readonly VideoRef[],
   flags: SelectionFlags,
 ): VideoRef[] {
+  // 發布時間不明的排最後；同一個時間（例如都是「1 年前」）保留直播頁原本的順序。
   const sorted = [...videos].sort((a, b) =>
-    b.publishedAt.localeCompare(a.publishedAt),
+    (b.publishedAt ?? '').localeCompare(a.publishedAt ?? ''),
   )
 
   if (flags.videoIds && flags.videoIds.length > 0) {

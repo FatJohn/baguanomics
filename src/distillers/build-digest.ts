@@ -13,8 +13,8 @@ export interface DigestMeta {
   sourceSlug: string
   sourceKind: SourceKind
   rawSourceRef: Digest['rawSourceRef']
-  /** 逐字稿來源才有：模型回的 episodeId 只認這些集數，換成各集的影片網址；durationSec 為 0 表示片長未知。 */
-  episodes?: ReadonlyArray<{ episodeId: string, url: string, durationSec: number }>
+  /** 逐字稿來源才有：模型回的 episodeId 只認這些集數，換成各集的影片網址；durationSec 為 0 表示片長未知，publishedAt 為 null 表示發布時間不明。 */
+  episodes?: ReadonlyArray<{ episodeId: string, url: string, durationSec: number, publishedAt: string | null }>
 }
 
 type SourceRef = DigestResponse['analystFrames'][number]['sourceRefs'][number]
@@ -29,7 +29,7 @@ function frameSources(refs: readonly SourceRef[], meta: DigestMeta): FrameSource
   return refs.flatMap((r) => {
     const ep = episodes.find(e => e.episodeId === r.episodeId) ?? episodes.find(e => r.episodeId.includes(e.episodeId))
     const inRange = r.startSec >= 0 && r.endSec >= r.startSec && (ep?.durationSec === 0 || r.startSec <= (ep?.durationSec ?? 0))
-    return ep && inRange ? [{ url: ep.url, startSec: r.startSec, endSec: r.endSec }] : []
+    return ep && inRange ? [{ url: ep.url, startSec: r.startSec, endSec: r.endSec, publishedAt: ep.publishedAt }] : []
   })
 }
 

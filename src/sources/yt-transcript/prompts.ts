@@ -115,7 +115,7 @@ ${complianceClause(vars)}`
 }
 
 // 秒數出處不由 consolidator 寫：四位數秒數會被合規掃描當成股號，distill 直接讀 lens 的 segmentRef。
-// 只寫集數不寫期間：playlist 的 publishedAt 是從「N 天前」估的、--url 抓不到 metadata 時是執行當下，寫成日期會給模型錯的期間。
+// 只寫集數不寫期間：影片頁讀不到發布時間時是 null，寫成期間會給模型缺一角或錯的範圍。
 export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, episodeCount: number): string {
   return `你是總經分析師的研究助理。
 

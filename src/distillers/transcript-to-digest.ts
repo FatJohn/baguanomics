@@ -58,6 +58,6 @@ export async function distillTranscriptToDigest(params: TranscriptToDigestParams
     sourceSlug: params.sourceSlug,
     sourceKind: params.sourceKind,
     rawSourceRef: { url: params.episodes[0]?.url },
-    episodes: params.episodes.map(ep => ({ episodeId: ep.episodeId, url: ep.url, durationSec: ep.durationSec })),
+    episodes: params.episodes.map(ep => ({ episodeId: ep.episodeId, url: ep.url, durationSec: ep.durationSec, publishedAt: ep.publishedAt })),
   })
 }
