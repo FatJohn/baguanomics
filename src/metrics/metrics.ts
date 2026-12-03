@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { basename, resolve } from 'node:path'
 import { z } from 'zod'
+import { NO_ITEMS_LINE } from '../compiler/items.js'
 
 /**
  * 一次 run 的衡量數字（#11 的第 1 與第 3 組）：從人填過決定欄的項目總表算採用率，從 llm-usage.json
@@ -36,6 +37,8 @@ export function parseReviewTable(markdown: string): ReviewedItem[] {
     const c = l.trim().startsWith('|') ? cells(l) : []
     return c.includes('編號') && c.includes('類型') && c.includes('決定')
   })
+  if (headerIndex < 0 && lines.some(l => l.trim() === NO_ITEMS_LINE))
+    return []
   if (headerIndex < 0)
     throw new Error('項目總表找不到含「編號」「類型」「決定」欄的表頭')
   const header = cells(lines[headerIndex] ?? '')
@@ -114,7 +117,16 @@ export function summarizeSpend(usageJson: unknown, runLog: string): Spend {
     s.costUsd += c.costUsd
     stages.set(c.stage, s)
   }
-  const events = runLog.split('\n').filter(l => l.trim() !== '').map(l => (JSON.parse(l) as { event?: unknown }).event)
+  const events = runLog.split('\n').map((l, i) => {
+    if (l.trim() === '')
+      return undefined
+    try {
+      return (JSON.parse(l) as { event?: unknown }).event
+    }
+    catch {
+      throw new Error(`run-log.jsonl 第 ${i + 1} 行不是合法的 JSON`)
+    }
+  })
   const episodes = events.filter(e => e === 'segmenter.done').length
   return {
     totalCostUsd: usage.totalCostUsd,
@@ -170,7 +182,12 @@ export interface RunMetricsParams {
 export async function runMetrics(p: RunMetricsParams): Promise<{ report: string, exitCode: number }> {
   const items = parseReviewTable(await readFile(resolve(p.itemsPath), 'utf8'))
   const usage = JSON.parse(await readFile(resolve(p.runDir, 'llm-usage.json'), 'utf8')) as unknown
-  const runLog = await readFile(resolve(p.runDir, 'run-log.jsonl'), 'utf8')
+  // run-log.jsonl 只有 YouTube 來源的 deep pipeline 會寫；只跑 skill、本機檔的 run 沒有這個檔，集數算 0。
+  const runLog = await readFile(resolve(p.runDir, 'run-log.jsonl'), 'utf8').catch((err: NodeJS.ErrnoException) => {
+    if (err.code === 'ENOENT')
+      return ''
+    throw err
+  })
   const adoption = summarizeAdoption(items)
   const spend = summarizeSpend(usage, runLog)
   const decided = adoption.undecided.length === 0

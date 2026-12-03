@@ -1,9 +1,11 @@
 import { execFileSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
-import { dirname, resolve } from 'node:path'
+import { copyFileSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { renderItemsTable } from '../compiler/items.js'
 import { parseReviewTable, runMetrics, summarizeAdoption, summarizeSpend } from './metrics.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
@@ -56,6 +58,10 @@ describe('parseReviewTable', () => {
     expect(() => parseReviewTable(bad)).toThrow(/第 12 行（T01）.*「術語」/)
   })
 
+  it('compile 沒有產出項目時的總表當成 0 項', () => {
+    expect(parseReviewTable(renderItemsTable([]))).toEqual([])
+  })
+
   it('找不到含編號、類型、決定欄的表頭時丟錯', () => {
     expect(() => parseReviewTable('# 空的\n\n沒有表格\n')).toThrow(/表頭/)
   })
@@ -92,6 +98,11 @@ describe('summarizeSpend', () => {
       ['consolidator', 1, 0.03],
       ['distill', 1, 0.01],
     ])
+  })
+
+  it('run-log.jsonl 有壞掉的行時丟錯並指出行號', () => {
+    const usage = { totalCostUsd: 0, calls: [] }
+    expect(() => summarizeSpend(usage, '{"event":"segmenter.done"}\n{"event":')).toThrow(/run-log.jsonl 第 2 行/)
   })
 
   it('llm-usage.json 格式不符時丟錯', () => {
@@ -131,6 +142,39 @@ describe('runMetrics', () => {
     expect(report).toContain('未決定：F03、T02')
     expect(report).not.toContain('採用率')
     expect(report).not.toContain('每個採用項目花費')
+  })
+})
+
+describe('runMetrics 的邊界情況', () => {
+  it('沒有 run-log.jsonl（只有 skill、本機檔來源）時集數為 0，每集花費印 —', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'metrics-no-log-'))
+    try {
+      copyFileSync(join(RUN_DIR, 'llm-usage.json'), join(dir, 'llm-usage.json'))
+      const { report, exitCode } = await runMetrics({ runDir: dir, itemsPath: DECIDED })
+      expect(exitCode).toBe(0)
+      expect(report).toContain('- 集數：0')
+      expect(report).toContain('- 每集花費：—')
+      expect(report).toContain('| 合計 | 3 | 6 | 50% |')
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('compile 沒有產出項目時仍印花費，採用率印 —，以 0 結束', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'metrics-empty-'))
+    try {
+      const itemsPath = join(dir, 'items.md')
+      writeFileSync(itemsPath, renderItemsTable([]))
+      const { report, exitCode } = await runMetrics({ runDir: RUN_DIR, itemsPath })
+      expect(exitCode).toBe(0)
+      expect(report).toContain('| 合計 | 0 | 0 | — |')
+      expect(report).toContain('- 每個採用項目花費：—（0 項）')
+      expect(report).toContain('- 總花費：US$0.1000')
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })
 
