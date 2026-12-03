@@ -1,0 +1,6 @@
+{"ts":"2026-12-01T00:00:01.000Z","level":"info","run_id":"adhoc-youtube","event":"segmenter.done","episode":"a","segments":3,"dropped_min":0}
+{"ts":"2026-12-01T00:00:02.000Z","level":"info","run_id":"adhoc-youtube","event":"segmenter.done","episode":"b","segments":4,"dropped_min":0}
+{"ts":"2026-12-01T00:00:03.000Z","level":"info","run_id":"adhoc-youtube","event":"lens.done","episode":"a","lens":"events"}
+{"ts":"2026-12-01T00:00:04.000Z","level":"info","run_id":"adhoc-youtube","event":"lens.done","episode":"b","lens":"events"}
+{"ts":"2026-12-01T00:00:05.000Z","level":"warn","run_id":"adhoc-youtube","event":"retry","stage":"consolidator","reason":"命中禁用語"}
+{"ts":"2026-12-01T00:00:06.000Z","level":"info","run_id":"adhoc-youtube","event":"consolidator.done"}
