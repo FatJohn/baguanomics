@@ -22,7 +22,7 @@ baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分�
 
 ## 系統形狀
 
-系統是兩支依序執行的 CLI，沒有 server、排程與資料庫；兩支之間靠 run 目錄裡的檔案銜接。
+系統是三支依序執行的 CLI，沒有 server、排程與資料庫；彼此之間靠 run 目錄裡的檔案銜接。
 
 ```mermaid
 flowchart LR
@@ -31,9 +31,12 @@ flowchart LR
   D -->|AI SDK| LLM["LLM provider"]
   D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
   RUN --> C["pnpm compile"]
+  RUN -->|llm-usage.json、run-log.jsonl| M["pnpm metrics"]
   SPEC -->|現行 prompt、frame-style、禁用語、贅詞| C
   C --> OUT["compiled/<br/>items、candidates、diffs、summary.json"]
   OUT --> H["人在項目總表上逐條決定是否併入 suanomics"]
+  H -->|填好決定欄的總表| M
+  M --> MET["採用率與花費（印在 stdout）"]
 ```
 
 | 部分 | 職責 | 位置 |
@@ -45,6 +48,7 @@ flowchart LR
 | merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
 | 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
 | compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
+| metrics CLI | 從填好決定欄的項目總表算採用率，從 `llm-usage.json` 與 `run-log.jsonl` 算花費，只印到 stdout；不呼叫 LLM、不寫檔 | `src/cli/prompt-research-metrics.ts`、`src/metrics/` |
 | LLM 呼叫層 | 唯一的 LLM 入口、記帳與花費上限 | `src/llm.ts` |
 | 搬來的程式 | 從 suanomics 複製的合規 helper 與批次門檻，檔頭註解記來源路徑 | `src/vendor/` |
 
