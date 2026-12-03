@@ -115,10 +115,17 @@ describe('框架出處指示', () => {
     expect(p).not.toContain('**出處：**')
   })
 
-  it('consolidator 實證觀察只寫集名與內容，不要求 segmentRef 或秒數（秒數出處由 distill 讀 lens 的 segmentRef）', () => {
+  it('consolidator 實證觀察只寫集數與內容，不要求 segmentRef 或秒數（秒數出處由 distill 讀 lens 的 segmentRef）', () => {
     const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
     expect(p).not.toContain('segmentRef')
-    expect(p).toMatch(/\*\*實證觀察：\*\* <[^>]*集名[^>]*不寫時間戳或秒數>/)
+    expect(p).toMatch(/\*\*實證觀察：\*\* <[^>]*第幾集[^>]*>/)
+    expect(p).not.toContain('集名')
+  })
+
+  it('consolidator 整份 digest 禁寫時間戳與秒數（四位數秒數會被合規掃描當成股號）', () => {
+    const p = buildConsolidatorSystemPrompt(TEST_YT_VARS, 4)
+    const forbidden = p.slice(p.indexOf('【絕對禁止】'), p.indexOf('【重要'))
+    expect(forbidden).toContain('時間戳或秒數')
   })
 })
 
