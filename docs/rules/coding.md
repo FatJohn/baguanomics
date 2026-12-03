@@ -31,7 +31,7 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 選型比照 suanomics，兩邊一致才能互相搬程式、共用同一套 lint 與 commit 規則。表格見 `AGENTS.md`。
 
-### 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
+### 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK）時，停下來開 issue 或問維護者（HIGH）
 
 這些項目是刻意排除的範圍，不是漏做。清單見 [設計依據的〈不做的事〉](../architecture/design-basis.md#不做的事)。
 
@@ -55,9 +55,9 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 ## LLM 與花費
 
-### 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured`，不在別處直接呼叫 `ai` 套件的 `generateText`（HIGH）
+### 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured` 與 `callTranscribe`，不在別處直接呼叫 `ai` 套件的 `generateText` 或 `transcribe`（HIGH）
 
-`callStructured` 是記帳與花費上限的唯一位置，繞過它的呼叫不進 `llm-usage.json`，也不受 `BAGUANOMICS_MAX_USD` 限制。各家 SDK 與 `generateObject` 的 import 由 ESLint 擋下（見 `AGENTS.md`〈機械守門〉）；`generateText` 本身 ESLint 不擋，要靠本條。
+`callStructured` 與 `callTranscribe` 是記帳與花費上限僅有的位置，繞過它們的呼叫不進 `llm-usage.json`，也不受 `BAGUANOMICS_MAX_USD` 限制。各家 SDK 與 `generateObject` 的 import 由 ESLint 擋下（見 `AGENTS.md`〈機械守門〉）；`generateText` 與 `transcribe` 本身 ESLint 不擋，要靠本條。
 
 ### 新增 LLM 呼叫路徑（新 stage、新來源類型、多一層重試或並行）時，同步更新 `src/cli/lib/prompt-research-distill-estimate.ts`，讓 `--dry-run` 的呼叫數與尖峰並行涵蓋它（HIGH）
 

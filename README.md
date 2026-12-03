@@ -31,19 +31,23 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 |---|---|
 | `--url <網址>`（可重複） | 指定的 YouTube 影片 |
 | `--playlist <直播頁網址>` | 頻道直播頁的前 `--count` 集，預設 5 集 |
+| `--rss <feed 網址>` | podcast RSS feed 依發布時間由新到舊的前 `--count` 集，預設 5 集；音檔只支援 MP3 |
 | `--skill owner/repo:path` | GitHub 上的 skill markdown |
 | `--file <路徑>` | 本機文字檔 |
 
-四個參數一次只給一個（`--url` 可重複）。都不給或值只有空白（例如 `--url "$URL"` 而 `URL` 沒設定）時印出用法，給了兩個以上時另外印出收到的來源參數，都以 2 結束，不呼叫 LLM（含 `--dry-run`）。
+五個參數一次只給一個（`--url` 可重複）。都不給或值只有空白（例如 `--url "$URL"` 而 `URL` 沒設定）時印出用法，給了兩個以上時另外印出收到的來源參數，都以 2 結束，不呼叫 LLM（含 `--dry-run`）。
 
-YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill 與文字檔只走 distill。
+YouTube 與 podcast 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill 與文字檔只走 distill。
 
 開跑前（含 `--dry-run`）會向 YouTube 逐支抓字幕，不呼叫 LLM；真跑時抓逐字稿會再抓一次。有影片沒有字幕時，真跑在任何 LLM 呼叫之前停下，並列出全部沒字幕的影片。加 `--skip-no-captions` 則跳過它們，估算也只算其餘影片。檢查時請求失敗（例如被限流）判斷不了有沒有字幕，一律停下，不會被跳過。
+
+podcast 來源開跑前（含 `--dry-run`）只抓 feed 選集，不下載音檔、不呼叫 LLM；選到的集數有不是 MP3 的，真跑在任何 LLM 呼叫之前停下並列出。真跑時逐集下載音檔（單集上限 200 MB），用 Google 的 `gemini-3.5-transcribe` 轉成逐字稿，所以不論 `BAGUANOMICS_MODEL` 選哪一家，都要填 `GOOGLE_GENERATIVE_AI_API_KEY`。Google 免費層的內容會被拿去改善產品，付費層不會，要用付費層的 key（[Gemini API 價目](https://aistudio.google.com/docs/pricing)）。
 
 ## 花費控制
 
 - 開跑前估算最壞呼叫數與尖峰並行，超過 500 次或尖峰超過 10 時要加 `--yes` 才跑。
 - 每次 LLM 呼叫記帳，累計達 `BAGUANOMICS_MAX_USD`（預設 1 美元）就在下一次呼叫前停下。檢查發生在送出前，已在並行中的呼叫（最多 9 個）仍會完成並計入，總額可能超過上限。
+- 語音轉文字按音檔長度每分鐘 US$0.005 記進同一本帳；這段的花費送出前就知道，加上已花的會超過 `BAGUANOMICS_MAX_USD` 就不送。估算的呼叫數每段轉寫算一次，`--dry-run` 另印 `transcribe`：集數、分鐘數與 USD；feed 沒給片長的集數不計入分鐘數與 USD，數量記在 `episodesWithoutDuration`。
 - 單價表標了長輸入加價的模型，單次輸入超過門檻時帳本整筆以加價後的單價記，寧可高估。
 - run 目錄的 `llm-usage.json` 記每次呼叫的 stage、token 與花費，失敗的 run 也會寫。
 - 模型用 `BAGUANOMICS_MODEL` 指定，只能選 `src/llm.ts` 的 `MODEL_PRICING` 有單價的；不指定時用該檔的 `DEFAULT_MODEL`。單價表每筆標了 provider，選了哪個 model 就送到哪一家，只要在 `.env` 填那一家的 API key（變數名稱列在 `.env.example`）。指定了沒有單價的 model 時丟錯，並列出可用的 model 與它的 provider。
@@ -53,10 +57,10 @@ YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill
 | 路徑（相對 run 目錄） | 內容 |
 |---|---|
 | `per-source/<slug>.json` | 每個來源的 digest |
-| `<slug>-consolidated.md` | YouTube 來源的跨集彙整 |
+| `<slug>-consolidated.md` | YouTube 與 podcast 來源的跨集彙整 |
 | `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞與紅線；每條框架帶出處、講者引述的來源與「出處不明」標記 |
 | `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
-| `run-log.jsonl` | YouTube 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
+| `run-log.jsonl` | YouTube 與 podcast 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
 | `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段，每條框架附出處連結 |
 | `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
 | `compiled/items.md` | 項目總表：每條框架（`F01`…）、用詞（`T01`…）與紅線（`R01`…）一行，列來源 slug、適用 agent，留空的決定欄；重跑 compile 會重產 |

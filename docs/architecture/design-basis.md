@@ -26,7 +26,7 @@ baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分�
 
 ```mermaid
 flowchart LR
-  SRC["素材<br/>YouTube 逐字稿、skill markdown、本機文字檔"] --> D["pnpm distill"]
+  SRC["素材<br/>YouTube 逐字稿、podcast 音檔、skill markdown、本機文字檔"] --> D["pnpm distill"]
   SPEC["suanomics 規格檔<br/>docs/prompt-specs/agents/*.md"] -->|禁用語| D
   D -->|AI SDK| LLM["LLM provider"]
   D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
@@ -43,13 +43,14 @@ flowchart LR
 |---|---|---|
 | distill CLI | 解析來源參數、讀規格檔的禁用語、估算並把關花費、逐一蒸餾來源、合併、寫 run 目錄 | `src/cli/prompt-research-distill.ts` |
 | 來源 | 依來源類型取得素材並分派到對應的蒸餾路徑 | `src/sources/` |
+| 音檔 | 下載 podcast 音檔、在 MP3 frame 邊界切段、逐段轉寫後拼回帶時間戳的逐字稿 | `src/audio/` |
 | deep pipeline | 逐字稿的四段處理，見〈蒸餾流程〉 | `src/pipeline/`、`src/sources/yt-transcript/` |
 | distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上、框架出處的網址由程式對照，不讓 LLM 產生 | `src/distillers/` |
 | merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
 | 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
 | compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
 | metrics CLI | 從填好決定欄的項目總表算採用率，從 `llm-usage.json` 與 `run-log.jsonl` 算花費，只印到 stdout；不呼叫 LLM、不寫檔 | `src/cli/prompt-research-metrics.ts`、`src/metrics/` |
-| LLM 呼叫層 | 唯一的 LLM 入口、記帳與花費上限 | `src/llm.ts` |
+| LLM 呼叫層 | 僅有的兩個 LLM 入口、記帳與花費上限 | `src/llm.ts` |
 | 搬來的程式 | 從 suanomics 複製的合規 helper 與批次門檻，檔頭註解記來源路徑 | `src/vendor/` |
 
 ## 與 suanomics 的邊界
@@ -72,8 +73,10 @@ flowchart LR
 
 | 路徑 | 來源類型 | 流程 |
 |---|---|---|
-| deep | `yt-transcript` | 每集先過 segmenter 與 6 個 lens，全部集數交給 consolidator 寫成一份彙整稿，再 distill 成 digest |
+| deep | `yt-transcript`、`podcast-rss` | 每集先過 segmenter 與 6 個 lens，全部集數交給 consolidator 寫成一份彙整稿，再 distill 成 digest |
 | light | `skill-markdown`、`custom-text` | 素材全文直接 distill 成 digest |
+
+podcast 來源先逐集下載音檔、轉成逐字稿，再進同一條 deep 路徑。音檔切成每段 30 分鐘、14 MB 以下：開逐字時間戳時單次轉寫上限 30 分鐘，`@ai-sdk/google` 把音檔 base64 內嵌在請求裡，請求上限 20 MB。切段只認 MP3，不靠 ffmpeg；每行逐字稿標時間戳，格式與 YouTube 字幕相同，segmenter 與 lens 讀秒數的方式不必分來源。
 
 deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯誤與 429 另由 AI SDK 重試：
 
@@ -88,7 +91,7 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 
 ## 框架出處
 
-每條框架帶出處（`sources`），審候選的人點回素材確認框架有沒有忠實反映原話。逐字稿的出處是影片網址加起訖秒數與發布日；skill markdown 是檔案網址，文字檔只寫檔名，都不帶秒數與發布日。文字檔不寫絕對路徑或相對於執行目錄的路徑：前者帶出家目錄與使用者名稱，後者在檔案位於執行目錄外時一樣會，且換個目錄跑就變；代價是不同目錄的同名檔分不出來，要靠審的人自己記得用了哪個檔。發布日讀影片頁的 `datePublished`，讀不到時出處標「發布時間不明」，不填執行當下的時間。直播頁只有「3 天前」這類相對時間，週、月、年前換算出來的日期誤差太大，只拿來排發布先後、決定 `--count` 選哪幾集，不當發布日。
+每條框架帶出處（`sources`），審候選的人點回素材確認框架有沒有忠實反映原話。逐字稿的出處是影片網址加起訖秒數與發布日；podcast 是集數頁網址（feed 沒給時用音檔網址）加起訖秒數與 feed 的 `pubDate`；skill markdown 是檔案網址，文字檔只寫檔名，都不帶秒數與發布日。文字檔不寫絕對路徑或相對於執行目錄的路徑：前者帶出家目錄與使用者名稱，後者在檔案位於執行目錄外時一樣會，且換個目錄跑就變；代價是不同目錄的同名檔分不出來，要靠審的人自己記得用了哪個檔。發布日讀影片頁的 `datePublished`，讀不到時出處標「發布時間不明」，不填執行當下的時間。直播頁只有「3 天前」這類相對時間，週、月、年前換算出來的日期誤差太大，只拿來排發布先後、決定 `--count` 選哪幾集，不當發布日。
 
 | 段 | 做什麼 |
 |---|---|
@@ -116,14 +119,14 @@ lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘�
 
 ## LLM 呼叫層
 
-所有 LLM 呼叫都經 `src/llm.ts` 的 `callStructured`：AI SDK 的 `generateText` 加 `Output.object`。工具不綁定特定 provider：接哪一家、有哪些 model 可選只寫在這個檔，換 provider 不動呼叫端。選這一層的理由比照 suanomics 的 [LLM 呼叫層用 Vercel AI SDK、不用 agent 框架](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0004-ai-sdk-no-agent-framework.md)。
+所有 LLM 呼叫都經 `src/llm.ts` 的兩個入口：`callStructured` 是 AI SDK 的 `generateText` 加 `Output.object`；`callTranscribe` 是 AI SDK 的 `transcribe`，語音轉文字固定用 Google 的 `gemini-3.5-transcribe`，不跟 `BAGUANOMICS_MODEL` 切換。`callStructured` 不綁定特定 provider：接哪一家、有哪些 model 可選只寫在這個檔，換 provider 不動呼叫端。選這一層的理由比照 suanomics 的 [LLM 呼叫層用 Vercel AI SDK、不用 agent 框架](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0004-ai-sdk-no-agent-framework.md)。
 
 花費控制有兩道，數字與環境變數見 [README 的〈花費控制〉](../../README.md#花費控制)：
 
 | 道 | 時機 | 位置 |
 |---|---|---|
 | 開跑前的估算閘 | distill 開頭，依來源與各段重試上限估最壞呼叫數與尖峰並行，超過門檻要 `--yes` | `src/cli/lib/prompt-research-distill-estimate.ts`、`src/cli/lib/llm-run-budget.ts` |
-| 執行中的花費上限 | 每次呼叫送出前比對 process 內帳本的累計花費 | `src/llm.ts` |
+| 執行中的花費上限 | 每次呼叫送出前比對 process 內帳本的累計花費；語音轉文字的花費按音檔長度送出前就知道，連這一段一起算 | `src/llm.ts` |
 
 帳本只存在單次執行的 process 內，結束時寫成 run 目錄的 `llm-usage.json`；跨次執行的累計量沒有機制會擋。model 只能選 `MODEL_PRICING` 有價格的，沒有價格就無法記帳，`resolveModel` 會丟錯。
 
@@ -135,4 +138,3 @@ lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘�
 - 以 package 依賴的方式引用 suanomics 的程式。
 - 對 frame-style 為 `none` 的 agent 產候選。
 - agent 框架，以及繞過 `ai` 套件直接使用某一家的 LLM SDK。
-- podcast-rss 來源：語音轉文字的選型在 GitHub issue〈podcast-rss 語音轉文字選型〉決定之前不接回。

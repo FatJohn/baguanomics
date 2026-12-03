@@ -7,7 +7,7 @@
 
 ## 專案是什麼
 
-baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、skill markdown、本機文字檔）蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。系統是三支手動執行的 CLI（`pnpm distill`、`pnpm compile`、`pnpm metrics`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔、只寫自己的輸出目錄；候選要不要併進 suanomics 由人在項目總表上逐條決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [使用指南](docs/usage.md)。
+baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、podcast 音檔轉成的逐字稿、skill markdown、本機文字檔）蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。系統是三支手動執行的 CLI（`pnpm distill`、`pnpm compile`、`pnpm metrics`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔、只寫自己的輸出目錄；候選要不要併進 suanomics 由人在項目總表上逐條決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [使用指南](docs/usage.md)。
 
 ## 指令
 
@@ -83,14 +83,14 @@ CI 的檢查在 PR 與 `main` 的 push 自動跑，本機要先看結果時手�
 - 從 suanomics 或其他 repo 搬檔時，第一個 commit 原樣搬並標 `[STRUCTURAL]`，改寫放在之後的 commit；搬進 `src/` 的檔在檔頭註解寫出來源路徑（HIGH）
 - 不用 `--no-verify` 或任何方式跳過 husky 的 pre-commit 與 commit-msg hook；hook 擋下時修正內容再 commit（CRITICAL）
 - 不更換 `AGENTS.md`〈Tech Stack〉表裡的選型，也不引入表外的同類替代品；要換先開 issue（HIGH）
-- 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK、接回 podcast-rss 來源）時，停下來開 issue 或問維護者（HIGH）
+- 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK）時，停下來開 issue 或問維護者（HIGH）
 - agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
 **與 suanomics 的邊界**
 - 程式只寫 `--out` 指定的輸出目錄與 distill 的 run 目錄，不寫入 `--specs` 指向的目錄或 suanomics 的任何檔案（CRITICAL）
 - 合規檢查用的禁用語清單、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
 - 規格檔格式要變時，先改 suanomics 的產生器與它的 `docs/prompt-specs/README.md`〈格式〉，再改 `src/spec/parse-spec.ts`；解析器認不出的結構丟錯，不猜（HIGH）
 **LLM 與花費**
-- 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured`，不在別處直接呼叫 `ai` 套件的 `generateText`（HIGH）
+- 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured` 與 `callTranscribe`，不在別處直接呼叫 `ai` 套件的 `generateText` 或 `transcribe`（HIGH）
 - 新增 LLM 呼叫路徑（新 stage、新來源類型、多一層重試或並行）時，同步更新 `src/cli/lib/prompt-research-distill-estimate.ts`，讓 `--dry-run` 的呼叫數與尖峰並行涵蓋它（HIGH）
 - 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
 - 新增來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
