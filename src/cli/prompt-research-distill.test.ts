@@ -132,6 +132,34 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     expect(readdirSync(outDir)).toEqual([])
   })
 
+  it.each([
+    ['--url 加 --file', { url: ['https://youtu.be/a'] as string[], file: './a.md' }, ['--url', '--file']],
+    ['--playlist 加 --skill', { playlist: PLAYLIST, skill: 'o/r:a/SKILL.md' }, ['--playlist', '--skill']],
+    ['--url、--playlist、--skill、--file 全給', { url: ['https://youtu.be/a'] as string[], playlist: PLAYLIST, skill: 'o/r:a/SKILL.md', file: './a.md' }, ['--url', '--playlist', '--skill', '--file']],
+  ] as const)('同時給多個來源參數（%s）→ 印原因、exit(2)，不抓字幕也不建 run 目錄', async (_label, over, flags) => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await expect(runDistill(baseOpts(outDir, over))).rejects.toThrow(FakeProcessExit)
+
+    expect(process.exit).toHaveBeenCalledWith(2)
+    const errLines = vi.mocked(console.error).mock.calls.map(c => String(c[0]))
+    expect(errLines.some(l => l.includes('只能給一個來源參數') && flags.every(f => l.includes(f)))).toBe(true)
+    expect(checkCaptionsMock).not.toHaveBeenCalled()
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(readdirSync(outDir)).toEqual([])
+  })
+
+  it('--url 只有空字串 → 當成沒給來源，印用法、exit(2)', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await expect(runDistill(baseOpts(outDir, { url: [''] }))).rejects.toThrow(FakeProcessExit)
+
+    expect(process.exit).toHaveBeenCalledWith(2)
+    const errLines = vi.mocked(console.error).mock.calls.map(c => String(c[0]))
+    expect(errLines.some(l => l.startsWith('用法：pnpm distill'))).toBe(true)
+    expect(checkCaptionsMock).not.toHaveBeenCalled()
+  })
+
   it('--dry-run 不受閘門管、也不呼叫 dispatchSource', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
@@ -288,13 +316,82 @@ describe('prompt-research-distill：開跑前檢查字幕', () => {
     expect(dispatchSourceMock.mock.calls[0]?.[0]).toMatchObject({ config: { playlistUrl: PLAYLIST, count: 2, videoIds: ['v1', 'v2'] } })
   })
 
-  it('沒帶 --skip-no-captions 時，與字幕無關的空來源不報「跳過」錯誤', async () => {
+  it.each([
+    ['--skill 配 --kind yt-transcript', { skill: 'o/r:a/SKILL.md', kind: 'yt-transcript' }, 'skill-markdown'],
+    ['--url 配 --kind skill-markdown', { url: ['https://youtu.be/a'] as string[], kind: 'skill-markdown' }, 'yt-transcript'],
+    ['--playlist 配 --kind custom-text', { playlist: PLAYLIST, kind: 'custom-text' }, 'yt-transcript'],
+  ] as const)('--kind 濾掉全部來源（%s）→ 真跑丟錯寫出來源類型與 --kind，不建 run 目錄、不呼叫 dispatch 與合併', async (_label, over, sourceKind) => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    const err = await runDistill(baseOpts(outDir, over)).catch((e: unknown) => e)
+
+    expect(err).toBeInstanceOf(Error)
+    expect((err as Error).message).toContain(sourceKind)
+    expect((err as Error).message).toContain(`--kind ${over.kind}`)
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(mergeDigestsMock).not.toHaveBeenCalled()
+    expect(readdirSync(outDir)).toEqual([])
+  })
+
+  it('--kind 濾掉全部來源時 --dry-run 在 stderr 提醒真跑會停下', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await runDistill(baseOpts(outDir, { playlist: PLAYLIST, kind: 'custom-text', dryRun: true }))
+
+    const errLines = vi.mocked(console.error).mock.calls.map(c => String(c[0]))
+    expect(errLines.some(l => l.startsWith('真跑會在呼叫 LLM 前停下') && l.includes('--kind custom-text') && l.includes('yt-transcript'))).toBe(true)
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+  })
+
+  it('--kind 與來源類型相符 → 照常跑', async () => {
     checkCaptionsMock.mockResolvedValue([])
     const { runDistill } = await import('./prompt-research-distill.js')
 
-    await runDistill(baseOpts(outDir, { skill: 'o/r:a/SKILL.md', kind: 'yt-transcript' }))
+    await runDistill(baseOpts(outDir, { skill: 'o/r:a/SKILL.md', kind: 'skill-markdown' }))
 
-    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(dispatchSourceMock).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('prompt-research-distill：parseCli 的來源參數', () => {
+  beforeEach(() => {
+    vi.spyOn(process, 'exit').mockImplementation(((code?: number) => {
+      throw new FakeProcessExit(code)
+    }) as never)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    vi.restoreAllMocks()
+  })
+
+  it.each([
+    ['完全不帶參數', []],
+    ['--url \'\'（沒設定的 shell 變數）', ['--url', '']],
+    ['--file \'\'', ['--file', '']],
+    ['有 --specs 但 --url 是空字串', ['--specs', SPECS_DIR, '--url', '']],
+  ])('%s → 印用法、exit(2)，不丟錯', async (_label, argv) => {
+    const { parseCli } = await import('./prompt-research-distill.js')
+
+    expect(() => parseCli(argv)).toThrow(FakeProcessExit)
+
+    expect(process.exit).toHaveBeenCalledWith(2)
+    const errLines = vi.mocked(console.error).mock.calls.map(c => String(c[0]))
+    expect(errLines.some(l => l.startsWith('用法：pnpm distill'))).toBe(true)
+  })
+
+  it('--url 夾空字串時只留有值的網址', async () => {
+    const { parseCli } = await import('./prompt-research-distill.js')
+
+    expect(parseCli(['--specs', SPECS_DIR, '--url', 'https://youtu.be/a', '--url', '']).url).toEqual(['https://youtu.be/a'])
+  })
+
+  it('--url 加 --file → 印原因、exit(2)', async () => {
+    const { parseCli } = await import('./prompt-research-distill.js')
+
+    expect(() => parseCli(['--specs', SPECS_DIR, '--url', 'https://youtu.be/a', '--file', './a.md'])).toThrow(FakeProcessExit)
+
+    expect(process.exit).toHaveBeenCalledWith(2)
   })
 })
 
