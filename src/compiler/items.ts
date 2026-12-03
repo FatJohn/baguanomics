@@ -91,6 +91,8 @@ function cell(text: string): string {
   return oneLine(text.replace(/\|/g, '\\|'))
 }
 
+export const NO_ITEMS_LINE = '這次 compile 沒有產出任何項目。'
+
 export function renderItemsTable(items: readonly CandidateItem[]): string {
   const head = [
     '# 候選項目總表',
@@ -101,7 +103,7 @@ export function renderItemsTable(items: readonly CandidateItem[]): string {
     '',
   ]
   if (items.length === 0)
-    return [...head, '這次 compile 沒有產出任何項目。', ''].join('\n')
+    return [...head, NO_ITEMS_LINE, ''].join('\n')
   const rows = items.map(i =>
     `| [${i.id}](${itemPath(i)}) | ${KIND_LABEL[i.kind]} | ${cell(i.title)} | ${cell(i.sourceSlug)} | ${i.agents.join('、')} |  |`,
   )
