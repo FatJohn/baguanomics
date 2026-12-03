@@ -48,18 +48,21 @@ const USAGE = '用法：pnpm distill --specs <suanomics/docs/prompt-specs/agents
 
 type SourceArgs = Pick<DistillOpts, 'url' | 'playlist' | 'skill' | 'file'>
 
-/** 空字串（例如沒設定的 shell 變數）當成沒給。 */
+/** 只有空白當成沒給：加了引號但沒設定的 shell 變數會傳進空字串。 */
+function nonBlankUrls(url: readonly string[] | undefined): string[] {
+  return (url ?? []).filter(u => u.trim() !== '')
+}
+
 function givenSourceFlags(opts: SourceArgs): string[] {
   const given: [string, boolean][] = [
-    ['--url', opts.url?.some(u => u !== '') ?? false],
-    ['--playlist', Boolean(opts.playlist)],
-    ['--skill', Boolean(opts.skill)],
-    ['--file', Boolean(opts.file)],
+    ['--url', nonBlankUrls(opts.url).length > 0],
+    ['--playlist', Boolean(opts.playlist?.trim())],
+    ['--skill', Boolean(opts.skill?.trim())],
+    ['--file', Boolean(opts.file?.trim())],
   ]
   return given.filter(([, has]) => has).map(([flag]) => flag)
 }
 
-/** 沒給來源或給了多個時印原因並以 2 結束：多給的來源以前會被默默丟掉。 */
 function exitOnBadSourceArgs(opts: SourceArgs): void {
   const flags = givenSourceFlags(opts)
   if (flags.length === 1)
@@ -73,13 +76,14 @@ function exitOnBadSourceArgs(opts: SourceArgs): void {
 /** --url／--playlist／--skill／--file／--kind／--count 覆寫全部套用完之後的最終 specs。 */
 export function resolveDistillSpecs(opts: DistillOpts): SourceSpec[] {
   let specs: SourceSpec[] = []
-  if (opts.url && opts.url.length > 0)
-    specs = [{ kind: 'yt-transcript', slug: 'adhoc-youtube', displayName: 'YouTube', pipeline: 'deep', config: { videoUrls: opts.url } }]
-  else if (opts.playlist)
+  const urls = nonBlankUrls(opts.url)
+  if (urls.length > 0)
+    specs = [{ kind: 'yt-transcript', slug: 'adhoc-youtube', displayName: 'YouTube', pipeline: 'deep', config: { videoUrls: urls } }]
+  else if (opts.playlist?.trim())
     specs = [{ kind: 'yt-transcript', slug: 'adhoc-youtube-streams', displayName: 'YouTube streams', pipeline: 'deep', config: { playlistUrl: opts.playlist } }]
-  else if (opts.skill)
+  else if (opts.skill?.trim())
     specs = [parseSkillAdHoc(opts.skill)]
-  else if (opts.file)
+  else if (opts.file?.trim())
     specs = [{ kind: 'custom-text', slug: 'custom', displayName: 'custom', pipeline: 'light', config: { filePath: opts.file } }]
   if (opts.kind)
     specs = specs.filter(s => s.kind === opts.kind)
@@ -88,7 +92,7 @@ export function resolveDistillSpecs(opts: DistillOpts): SourceSpec[] {
   return specs
 }
 
-/** 一次只有一個來源，--kind 不符就會濾掉全部來源；沒濾光回 null。 */
+/** 一次只有一個來源，--kind 不符就等於濾掉全部來源，要在建 run 目錄前擋下。 */
 function kindBlocker(opts: DistillOpts): string | null {
   const { kind, ...rest } = opts
   if (!kind)
@@ -196,7 +200,7 @@ export function parseCli(argv: string[]): DistillOpts {
       'skip-no-captions': { type: 'boolean', default: false },
     },
   })
-  const url = values.url?.filter(u => u !== '')
+  const url = values.url && nonBlankUrls(values.url)
   exitOnBadSourceArgs({ ...(url ? { url } : {}), ...(values.playlist ? { playlist: values.playlist } : {}), ...(values.skill ? { skill: values.skill } : {}), ...(values.file ? { file: values.file } : {}) })
   if (!values.specs)
     throw new Error('需要 --specs <suanomics/docs/prompt-specs/agents 目錄>：禁用語從規格檔讀')

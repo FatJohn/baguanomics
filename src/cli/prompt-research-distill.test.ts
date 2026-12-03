@@ -149,6 +149,14 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     expect(readdirSync(outDir)).toEqual([])
   })
 
+  it('--url 只有空字串配 --playlist → 照直播頁跑，不拿空網址開跑', async () => {
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await runDistill(baseOpts(outDir, { url: [''], playlist: PLAYLIST, count: 2 }))
+
+    expect(checkCaptionsMock.mock.calls[0]?.[0]).toEqual([expect.objectContaining({ config: { playlistUrl: PLAYLIST, count: 2 } })])
+  })
+
   it('--url 只有空字串 → 當成沒給來源，印用法、exit(2)', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
@@ -369,6 +377,8 @@ describe('prompt-research-distill：parseCli 的來源參數', () => {
     ['完全不帶參數', []],
     ['--url \'\'（沒設定的 shell 變數）', ['--url', '']],
     ['--file \'\'', ['--file', '']],
+    ['--file 只有空白', ['--file', ' ']],
+    ['--url 只有空白', ['--url', '  ']],
     ['有 --specs 但 --url 是空字串', ['--specs', SPECS_DIR, '--url', '']],
   ])('%s → 印用法、exit(2)，不丟錯', async (_label, argv) => {
     const { parseCli } = await import('./prompt-research-distill.js')
