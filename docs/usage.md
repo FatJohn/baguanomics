@@ -128,6 +128,6 @@ pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md
 ```
 
 - 採用率：決定為「採用」或「改寫後採用」的項目數 ÷ 總表項目數，框架、用詞、紅線分開算，另給合計。有任一列決定欄留空時，只列出未決定的編號、不算採用率，以 1 結束。
-- 花費：`llm-usage.json` 的總花費、呼叫次數與 token；集數是 `run-log.jsonl` 的 `segmenter.done` 筆數；每集花費、每個採用項目花費，以及各 stage 的次數、花費與占比。
+- 花費：`llm-usage.json` 的總花費、呼叫次數與 token；集數是 `run-log.jsonl` 的 `segmenter.done` 筆數，只跑 skill 或本機檔的 run 沒有這個檔，算 0 集；每集花費、每個採用項目花費，以及各 stage 的次數、花費與占比。
 
 數字的定義與為什麼這樣算見 [#11 的結論留言](https://github.com/FatJohn/baguanomics/issues/11)。
