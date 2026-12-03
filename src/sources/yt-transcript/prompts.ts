@@ -8,14 +8,14 @@ function forbiddenList(vars: DeepPipelinePromptVars): string {
   return vars.forbiddenPhrases.map(p => `「${p}」`).join('、')
 }
 
-function complianceClause(vars: DeepPipelinePromptVars): string {
-  return `
+function complianceClause(vars: DeepPipelinePromptVars, requireSegmentRef = true): string {
+  const clause = `
 【台灣投信投顧法合規紅線】
 1. 絕對不得輸出個股 ticker（4-6 碼數字）或公司名 + 方向性觀點的組合
 2. 禁用詞（任何情境均不得出現）：${forbiddenList(vars)}
 3. entities 層級只允許：sector / macro_indicator / country_region / commodity
-4. 原文引用 ≤ 30 字
-5. 所有擷取物件需含 segmentRef 可追溯`
+4. 原文引用 ≤ 30 字`
+  return requireSegmentRef ? `${clause}\n5. 所有擷取物件需含 segmentRef 可追溯` : clause
 }
 
 export function buildSegmenterSystemPrompt(vars: DeepPipelinePromptVars): string {
@@ -134,7 +134,7 @@ export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, epis
 ### Frame N：<招式一句話命名>
 **適用情境：** <何時套用、具體 setup>
 **邏輯敘事：** <完整推論鏈條、至少 3 個中間步驟、150 字以上>
-**實證觀察：** <這 ${episodeCount} 集中的具體 reference、含 segmentRef>
+**實證觀察：** <這 ${episodeCount} 集中的具體 reference：寫第幾集（依輸入順序）與講者內容、不照抄影片標題>
 **數字來源：** <招式裡的具體數字或「歷史經驗」類說法講者說是引述誰（機構、報告、人名，取自 analystFrames 的 citedSource 或 citedSources）；有這類說法但素材沒講來源就寫「出處不明」；不含這類說法就寫「無」>
 其中「數據解讀型」frames（數據拆解、供需對沖、央行語言學、數據與敘事矛盾辨識）優先收錄、佔比過半為佳。
 
@@ -155,6 +155,7 @@ export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, epis
 
 【絕對禁止】
 - 任何個股 ticker（4-6 碼數字）或公司名 + 方向性觀點（個股方向性評論）
+- 任何時間戳或秒數（含 startSec / endSec 區間）
 - 禁用詞：${forbiddenList(vars)}
 
 【重要 — 輸入可能含禁用詞、你的輸出絕不能沿用】
@@ -176,7 +177,7 @@ export function buildConsolidatorSystemPrompt(vars: DeepPipelinePromptVars, epis
 
 【語氣】中立分析、避免推薦、強調「框架 / 脈絡」而非「操作建議」。
 
-${complianceClause(vars)}`
+${complianceClause(vars, false)}`
 }
 
 export function buildConsolidatorRevisionUserPrompt(draft: string, phrases: readonly string[], tickerPairs: readonly string[]): string {
