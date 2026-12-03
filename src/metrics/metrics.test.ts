@@ -7,9 +7,9 @@ import { describe, expect, it } from 'vitest'
 import { parseReviewTable, runMetrics, summarizeAdoption, summarizeSpend } from './metrics.js'
 
 const here = dirname(fileURLToPath(import.meta.url))
-const RUN_DIR = resolve(here, '__fixtures__/run')
-const DECIDED = resolve(here, '__fixtures__/items-decided.md')
-const UNDECIDED = resolve(here, '__fixtures__/items-undecided.md')
+const RUN_DIR = resolve(here, '../__fixtures__/metrics/run')
+const DECIDED = resolve(here, '../__fixtures__/metrics/items-decided.md')
+const UNDECIDED = resolve(here, '../__fixtures__/metrics/items-undecided.md')
 const decidedTable = readFileSync(DECIDED, 'utf8')
 const CLI = resolve(here, '../cli/prompt-research-metrics.ts')
 
@@ -149,7 +149,7 @@ describe('pnpm metrics CLI', () => {
   })
 
   it('非法決定值以非 0 結束，stderr 指出行號', () => {
-    const r = runCli(['--run', RUN_DIR, '--items', resolve(here, '__fixtures__/items-invalid.md')])
+    const r = runCli(['--run', RUN_DIR, '--items', resolve(here, '../__fixtures__/metrics/items-invalid.md')])
     expect(r.status).not.toBe(0)
     expect(r.stderr).toContain('第 10 行（F02）')
   })
