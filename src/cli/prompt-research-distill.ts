@@ -151,7 +151,7 @@ export async function runDistill(opts: DistillOpts): Promise<string> {
   return runDir
 }
 
-function parseCli(argv: string[]): DistillOpts {
+export function parseCli(argv: string[]): DistillOpts {
   const { values } = parseArgs({
     args: argv,
     options: {
