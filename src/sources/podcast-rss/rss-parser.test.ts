@@ -38,6 +38,17 @@ describe('parseRssXml', () => {
     expect(feed.episodes[1]?.pageUrl).toBe('https://example.com/podcast/ep-001')
   })
 
+  it('cDATA 夾在一般文字中間也解開，超出範圍的數字 entity 原樣保留', () => {
+    const one = (title: string) => parseRssXml(`<rss><channel><item><title>${title}</title><enclosure url="https://x/a.mp3"/></item></channel></rss>`).episodes[0]?.title
+    expect(one('EP12 <![CDATA[A&B]]> &amp; 談')).toBe('EP12 A&B & 談')
+    expect(one('壞 &#99999999; 字')).toBe('壞 &#99999999; 字')
+  })
+
+  it('link 不是絕對網址時不當集數頁', () => {
+    const feed = parseRssXml('<rss><channel><item><link>/ep/1</link><enclosure url="https://x/a.mp3"/></item></channel></rss>')
+    expect(feed.episodes[0]?.pageUrl).toBeNull()
+  })
+
   it('不是 RSS 時丟錯', () => {
     expect(() => parseRssXml('<html><body>hi</body></html>')).toThrow(/RSS/)
   })

@@ -1,12 +1,13 @@
 /* eslint-disable no-console -- CLI progress output */
 import type { CaptionCheck, EmptySource } from '../sources/yt-transcript/caption-check.js'
 import type { Digest, SourceSpec } from '../types.js'
+import type { TranscribeUsdEstimate } from './lib/prompt-research-distill-estimate.js'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
-import { getLlmUsage, resolveModel, totalCostUsd } from '../llm.js'
+import { getLlmUsage, maxUsd, resolveModel, totalCostUsd } from '../llm.js'
 import { mergeDigests } from '../merger.js'
 import { dispatchSource } from '../sources/index.js'
 import { checkPodcasts } from '../sources/podcast-rss/index.js'
@@ -123,6 +124,14 @@ function captionBlocker(opts: DistillOpts, captions: readonly CaptionCheck[], sp
   return null
 }
 
+/** 轉寫花費按片長就估得出來；光轉寫就超過上限時，照跑只會轉到一半被擋、錢花了卻沒有 digest。 */
+function transcribeBudgetBlocker(t: TranscribeUsdEstimate | null): string | null {
+  const cap = maxUsd()
+  if (!t || t.usd <= cap)
+    return null
+  return `語音轉文字估算 US$${t.usd.toFixed(4)}（${t.episodes} 集、${t.minutes.toFixed(1)} 分鐘）超過 BAGUANOMICS_MAX_USD 上限 US$${cap}，沒有呼叫 LLM；用 --count 少跑幾集`
+}
+
 export async function runDistill(opts: DistillOpts): Promise<string> {
   exitOnBadSourceArgs(opts)
   const resolved = resolveDistillSpecs(opts)
@@ -134,7 +143,8 @@ export async function runDistill(opts: DistillOpts): Promise<string> {
   const captioned = opts.skipNoCaptions || missing.length === 0 ? pinCheckedVideos(kept, captions) : kept
   const podcast = await checkPodcasts(captioned)
   const specs = podcast.specs
-  const blocker = kindBlocker(opts) ?? captionBlocker(opts, captions, specs, empty) ?? podcast.blocker
+  const transcribe = Object.keys(podcast.episodes).length > 0 ? estimateTranscribeUsd(podcast.episodes) : null
+  const blocker = kindBlocker(opts) ?? captionBlocker(opts, captions, specs, empty) ?? podcast.blocker ?? transcribeBudgetBlocker(transcribe)
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
   const runDir = resolve(opts.out, `${runId}-run`)
   const estimate = estimatePromptResearchDistill(specs, podcast.episodes)
@@ -150,7 +160,7 @@ export async function runDistill(opts: DistillOpts): Promise<string> {
       ...(empty.length > 0 ? { emptySources: empty } : {}),
       estimated_calls: estimateTotalCalls(estimate),
       peak: estimate.peak,
-      ...(Object.keys(podcast.episodes).length > 0 ? { transcribe: estimateTranscribeUsd(podcast.episodes) } : {}),
+      ...(transcribe ? { transcribe } : {}),
     }, null, 2))
     if (blocker)
       console.error(`真跑會在呼叫 LLM 前停下：\n${blocker}`)

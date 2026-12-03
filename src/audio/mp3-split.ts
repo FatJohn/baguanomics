@@ -50,12 +50,25 @@ function isInfoFrame(buf: Uint8Array, f: Frame): boolean {
   return head.includes('Xing') || head.includes('Info')
 }
 
+const TRAILING_TAGS = ['TAG', 'APETAGEX', 'ID3']
+
+// 封面圖這類雜訊會碰巧出現像 frame header 的位元組；重新對齊後找到的 frame，後面接得上下一個 frame、檔尾或結尾 tag 才算數。
+function followedByFrameOrEnd(buf: Uint8Array, f: Frame): boolean {
+  const next = f.start + f.length
+  if (next >= buf.length || readFrame(buf, next))
+    return true
+  const head = new TextDecoder('latin1').decode(buf.subarray(next, next + 8))
+  return TRAILING_TAGS.some(tag => head.startsWith(tag))
+}
+
 function scanFrames(buf: Uint8Array): Frame[] {
   const frames: Frame[] = []
   let at = id3v2Length(buf)
   while (at < buf.length - 3) {
     const f = readFrame(buf, at)
-    if (!f) {
+    const prev = frames.at(-1)
+    const inSync = prev !== undefined && at === prev.start + prev.length
+    if (!f || (!inSync && !followedByFrameOrEnd(buf, f))) {
       at++
       continue
     }

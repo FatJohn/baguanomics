@@ -34,6 +34,12 @@ describe('selectEpisodes', () => {
     expect(selectEpisodes(feed, { feedUrl: 'https://x', count: 2 }).map(e => e.episodeId)).toEqual(['a', 'b'])
   })
 
+  it('feed 有重複的集數 id 時只取第一個，不重複轉寫', () => {
+    const dup: PodcastFeed = { title: 't', episodes: [ep('a'), ep('a', { title: '重複' }), ep('b')] }
+    expect(selectEpisodes(dup, { feedUrl: 'https://x', count: 5 }).map(e => e.title)).toEqual(['a', 'b'])
+    expect(selectEpisodes(dup, { feedUrl: 'https://x', count: 5, episodeIds: ['a'] }).map(e => e.title)).toEqual(['a'])
+  })
+
   it('釘了集數時照釘的取，feed 上找不到就丟錯', () => {
     expect(selectEpisodes(feed, { feedUrl: 'https://x', count: 5, episodeIds: ['c', 'a'] }).map(e => e.episodeId)).toEqual(['c', 'a'])
     expect(() => selectEpisodes(feed, { feedUrl: 'https://x', count: 5, episodeIds: ['zzz'] })).toThrow(/zzz/)

@@ -15,12 +15,15 @@ export async function fetchPodcastFeed(url: string, fetchImpl: typeof fetch = fe
 }
 
 export function selectEpisodes(feed: PodcastFeed, cfg: PodcastSourceConfig): PodcastEpisode[] {
+  // 重複的 guid（或都沒 guid 而音檔網址相同）只留第一個，免得同一集轉寫兩次。
+  const unique = feed.episodes.filter((e, i) => feed.episodes.findIndex(o => o.episodeId === e.episodeId) === i)
   if (!cfg.episodeIds)
-    return feed.episodes.slice(0, cfg.count)
-  const gone = cfg.episodeIds.filter(id => !feed.episodes.some(e => e.episodeId === id))
+    return unique.slice(0, cfg.count)
+  const picked = cfg.episodeIds.map(id => unique.find(e => e.episodeId === id))
+  const gone = cfg.episodeIds.filter((_, i) => picked[i] === undefined)
   if (gone.length > 0)
     throw new Error(`feed 上找不到開跑前檢查過的集數：${gone.join(', ')}`)
-  return cfg.episodeIds.flatMap(id => feed.episodes.filter(e => e.episodeId === id))
+  return picked.filter((e): e is PodcastEpisode => e !== undefined)
 }
 
 // 切段只認 MP3（見 audio/mp3-split.ts）；feed 寫錯 type 時用副檔名補判。

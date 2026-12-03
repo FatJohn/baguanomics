@@ -65,6 +65,13 @@ describe('splitMp3', () => {
     expect(chunks[0]?.durationSec).toBeCloseTo(5 * FRAME_SEC)
   })
 
+  it('雜訊裡碰巧像 frame header 的位元組，後面接不上下一個 frame 就不算', () => {
+    const junk = new Uint8Array(FRAME_BYTES * 2).fill(0x11)
+    junk.set([0xFF, 0xFB, 0x90, 0x00])
+    const chunks = splitMp3(concat(frames(3), new Uint8Array([0x41, 0x50, 0x45]), junk), NO_LIMIT)
+    expect(chunks[0]?.durationSec).toBeCloseTo(3 * FRAME_SEC)
+  })
+
   it('找不到任何 MPEG Layer III frame 時丟錯', () => {
     expect(() => splitMp3(new TextEncoder().encode('<html>not audio</html>'), NO_LIMIT)).toThrow(/MP3/)
   })

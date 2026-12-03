@@ -99,6 +99,19 @@ describe('prompt-research-distill：--rss', () => {
     expect(errs).toMatch(/真跑會在呼叫 LLM 前停下[\s\S]*ep-002\.m4a/)
   })
 
+  it('轉寫估算超過 BAGUANOMICS_MAX_USD → 真跑在 dispatch 前丟錯，--dry-run 在 stderr 提醒', async () => {
+    vi.stubEnv('BAGUANOMICS_MAX_USD', '0.5')
+    const { runDistill } = await import('./prompt-research-distill.js')
+
+    await expect(runDistill(baseOpts(outDir, { rss: FEED, count: 2 }))).rejects.toThrow(/語音轉文字估算 US\$0\.646.*BAGUANOMICS_MAX_USD/)
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+
+    await runDistill(baseOpts(outDir, { rss: FEED, count: 2, dryRun: true }))
+    const errs = vi.mocked(console.error).mock.calls.map(c => String(c[0])).join('\n')
+    expect(errs).toMatch(/真跑會在呼叫 LLM 前停下[\s\S]*BAGUANOMICS_MAX_USD/)
+    vi.unstubAllEnvs()
+  })
+
   it('--kind 不符時擋下並寫出 podcast-rss', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 

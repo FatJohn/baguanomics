@@ -82,7 +82,7 @@ export function resolveModel(env: Record<string, string | undefined> = process.e
   return model
 }
 
-function maxUsd(env: Record<string, string | undefined> = process.env): number {
+export function maxUsd(env: Record<string, string | undefined> = process.env): number {
   const raw = env.BAGUANOMICS_MAX_USD
   if (raw === undefined || raw === '')
     return DEFAULT_MAX_USD
@@ -226,7 +226,8 @@ export async function callTranscribe(p: CallTranscribeParams): Promise<{ text: s
   const result = await transcribe({
     model: google.transcription(TRANSCRIBE_MODEL),
     audio: p.audio,
-    timestampGranularities: ['word'],
+    // @ai-sdk/google 不讀頂層的 timestampGranularities，只認自己的 wordTimestamp。
+    providerOptions: { google: { wordTimestamp: true } },
     maxRetries: LLM_SDK_MAX_RETRIES,
   })
   ledger.push({ stage: p.stage, model: TRANSCRIBE_MODEL, ...usageTokens(result.providerMetadata), costUsd: cost })

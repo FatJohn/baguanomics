@@ -11,7 +11,8 @@ export interface DownloadedAudio {
 
 /** 一集財經 podcast 約 1 小時、128 kbps MP3 約 58 MB；上限留足再防住 feed 指到異常大檔。 */
 export const DEFAULT_DOWNLOAD_MAX_BYTES = 200 * 1024 * 1024
-const DEFAULT_TIMEOUT_MS = 5 * 60_000
+// 逾時涵蓋讀完整個檔案；150 MB 在 400 KB/s 的 CDN 要 6 分多鐘，留足餘裕。
+const DEFAULT_TIMEOUT_MS = 30 * 60_000
 
 function tooLarge(url: string, bytes: number, max: number): Error {
   return new Error(`音檔 ${bytes} bytes 超過下載上限 ${max} bytes：${url}`)

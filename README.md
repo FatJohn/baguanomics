@@ -47,7 +47,7 @@ podcast 來源開跑前（含 `--dry-run`）只抓 feed 選集，不下載音檔
 
 - 開跑前估算最壞呼叫數與尖峰並行，超過 500 次或尖峰超過 10 時要加 `--yes` 才跑。
 - 每次 LLM 呼叫記帳，累計達 `BAGUANOMICS_MAX_USD`（預設 1 美元）就在下一次呼叫前停下。檢查發生在送出前，已在並行中的呼叫（最多 9 個）仍會完成並計入，總額可能超過上限。
-- 語音轉文字按音檔長度每分鐘 US$0.005 記進同一本帳；這段的花費送出前就知道，加上已花的會超過 `BAGUANOMICS_MAX_USD` 就不送。估算的呼叫數每段轉寫算一次，`--dry-run` 另印 `transcribe`：集數、分鐘數與 USD；feed 沒給片長的集數不計入分鐘數與 USD，數量記在 `episodesWithoutDuration`。
+- 語音轉文字按音檔長度每分鐘 US$0.005 記進同一本帳；這段的花費送出前就知道，加上已花的會超過 `BAGUANOMICS_MAX_USD` 就不送。估算的呼叫數每段轉寫算一次，`--dry-run` 另印 `transcribe`：集數、分鐘數與 USD；feed 沒給片長的集數不計入分鐘數與 USD，數量記在 `episodesWithoutDuration`。轉寫估算本身就超過 `BAGUANOMICS_MAX_USD` 時，真跑在任何 LLM 呼叫之前停下。
 - 單價表標了長輸入加價的模型，單次輸入超過門檻時帳本整筆以加價後的單價記，寧可高估。
 - run 目錄的 `llm-usage.json` 記每次呼叫的 stage、token 與花費，失敗的 run 也會寫。
 - 模型用 `BAGUANOMICS_MODEL` 指定，只能選 `src/llm.ts` 的 `MODEL_PRICING` 有單價的；不指定時用該檔的 `DEFAULT_MODEL`。單價表每筆標了 provider，選了哪個 model 就送到哪一家，只要在 `.env` 填那一家的 API key（變數名稱列在 `.env.example`）。指定了沒有單價的 model 時丟錯，並列出可用的 model 與它的 provider。

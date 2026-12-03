@@ -22,17 +22,23 @@ export interface PodcastFeed {
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: '\'' }
 
-function decodeText(raw: string): string {
-  const cdata = raw.match(/^\s*<!\[CDATA\[([\s\S]*?)\]\]>\s*$/)
-  if (cdata)
-    return (cdata[1] ?? '').trim()
-  return raw.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, name: string) => {
+function codePoint(n: number, whole: string): string {
+  return n <= 0x10FFFF ? String.fromCodePoint(n) : whole
+}
+
+function decodeEntities(s: string): string {
+  return s.replace(/&(#x[\da-f]+|#\d+|\w+);/gi, (whole, name: string) => {
     if (name.startsWith('#x') || name.startsWith('#X'))
-      return String.fromCodePoint(Number.parseInt(name.slice(2), 16))
+      return codePoint(Number.parseInt(name.slice(2), 16), whole)
     if (name.startsWith('#'))
-      return String.fromCodePoint(Number.parseInt(name.slice(1), 10))
+      return codePoint(Number.parseInt(name.slice(1), 10), whole)
     return ENTITIES[name] ?? whole
-  }).trim()
+  })
+}
+
+// CDATA 內的字原樣保留，只解外面的 entity。
+function decodeText(raw: string): string {
+  return raw.split(/<!\[CDATA\[([\s\S]*?)\]\]>/).map((part, i) => (i % 2 === 1 ? part : decodeEntities(part))).join('').trim()
 }
 
 function escapeRe(s: string): string {
@@ -68,6 +74,11 @@ function toIso(raw: string | null): string | null {
   return Number.isNaN(d.getTime()) ? null : d.toISOString()
 }
 
+// 出處網址要能點；相對路徑或純文字的 link 不用，改用音檔網址。
+function absoluteUrl(raw: string | null): string | null {
+  return raw !== null && /^https?:\/\//i.test(raw) && URL.canParse(raw) ? raw : null
+}
+
 function parseItem(item: string): PodcastEpisode | null {
   const enclosure = item.match(/<enclosure\b[^>]*>/)?.[0]
   const url = enclosure ? attr(enclosure, 'url') : null
@@ -82,7 +93,7 @@ function parseItem(item: string): PodcastEpisode | null {
     enclosureType: attr(enclosure, 'type') ?? 'audio/mpeg',
     enclosureBytes: Number.isInteger(bytes) && bytes > 0 ? bytes : null,
     durationSec: parseDuration(tagText(item, 'itunes:duration')),
-    pageUrl: tagText(item, 'link'),
+    pageUrl: absoluteUrl(tagText(item, 'link')),
   }
 }
 

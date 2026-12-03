@@ -46,7 +46,7 @@ describe('callTranscribe', () => {
     expect(transcriptionMock).toHaveBeenCalledWith(TRANSCRIBE_MODEL)
     const opts = doGenerateMock.mock.calls[0]?.[0] as Parameters<MockTranscriptionModelV4['doGenerate']>[0]
     expect(opts.mediaType).toBe('audio/mpeg')
-    expect(opts.timestampGranularities).toEqual(['word'])
+    expect(opts.providerOptions).toEqual({ google: { wordTimestamp: true } })
     expect(out).toEqual({ text: '大家好', words: [{ text: '大家好', startSecond: 0.5, endSecond: 1.2 }] })
   })
 
