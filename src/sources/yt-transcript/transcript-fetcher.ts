@@ -108,7 +108,7 @@ export async function fetchTranscript(videoId: string): Promise<FetchedTranscrip
   throw new YoutubeError(classifyError(lastError), `fetchTranscript failed: ${msg}`)
 }
 
-function formatTimestamp(sec: number): string {
+export function formatTimestamp(sec: number): string {
   const h = Math.floor(sec / 3600)
   const m = Math.floor((sec % 3600) / 60)
   const s = sec % 60

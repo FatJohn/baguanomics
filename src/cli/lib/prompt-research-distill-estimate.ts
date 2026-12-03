@@ -28,14 +28,13 @@ function episodeCount(spec: SourceSpec): number {
   return typeof raw === 'number' && Number.isInteger(raw) && raw > 0 ? raw : DEFAULT_COUNT
 }
 
-function ytTerms(spec: SourceSpec): { terms: LlmRunTerm[], peak: number } {
-  const count = episodeCount(spec)
+function deepTerms(slug: string, count: number): { terms: LlmRunTerm[], peak: number } {
   const perEpisode = SEGMENTER_MAX_ATTEMPTS + LENS_COUNT * LENS_MAX_ATTEMPTS
   return {
     terms: [
-      term(`${spec.slug}（${count} 集，每集 segmenter + 6 lens 共 ${perEpisode} 次上限）`, count, perEpisode, HTTP_MULTIPLIER, 'segmenter.ts SEGMENTER_MAX_ATTEMPTS、lens-extractors.ts LENS_MAX_ATTEMPTS'),
-      term(`${spec.slug} consolidator（每個 run 一次）`, 1, CONSOLIDATOR_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'consolidator.ts CONSOLIDATOR_MAX_ATTEMPTS'),
-      term(`${spec.slug} distill（每個 run 一次）`, 1, DISTILL_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'build-digest.ts DISTILL_MAX_ATTEMPTS'),
+      term(`${slug}（${count} 集，每集 segmenter + 6 lens 共 ${perEpisode} 次上限）`, count, perEpisode, HTTP_MULTIPLIER, 'segmenter.ts SEGMENTER_MAX_ATTEMPTS、lens-extractors.ts LENS_MAX_ATTEMPTS'),
+      term(`${slug} consolidator（每個 run 一次）`, 1, CONSOLIDATOR_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'consolidator.ts CONSOLIDATOR_MAX_ATTEMPTS'),
+      term(`${slug} distill（每個 run 一次）`, 1, DISTILL_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'build-digest.ts DISTILL_MAX_ATTEMPTS'),
     ],
     peak: Math.min(count, EPISODE_CONCURRENCY) * Math.min(LENS_COUNT, LENS_CONCURRENCY),
   }
@@ -47,7 +46,7 @@ export function estimatePromptResearchDistill(specs: readonly SourceSpec[]): Llm
   let peak = 1
   for (const spec of specs) {
     if (spec.kind === 'yt-transcript') {
-      const built = ytTerms(spec)
+      const built = deepTerms(spec.slug, episodeCount(spec))
       terms.push(...built.terms)
       peak = Math.max(peak, built.peak)
     }
