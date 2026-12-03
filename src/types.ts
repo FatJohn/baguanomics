@@ -1,6 +1,6 @@
 import { z } from 'zod'
 
-export const SourceKindSchema = z.enum(['yt-transcript', 'skill-markdown', 'custom-text'])
+export const SourceKindSchema = z.enum(['yt-transcript', 'podcast-rss', 'skill-markdown', 'custom-text'])
 export type SourceKind = z.infer<typeof SourceKindSchema>
 
 // 搬自 suanomics v0 packages/jobs/src/types.ts（原本是 job queue payload 的一部分）。
@@ -30,6 +30,15 @@ export const YtSourceConfigSchema = z.object({
 })
 // knip-ignore -- public API type for source config authors
 export type YtSourceConfig = z.infer<typeof YtSourceConfigSchema>
+
+// feedUrl 取 feed 最新 count 集；episodeIds 是開跑前檢查過的集數，釘住免得 dispatch 重抓 feed 時換集。
+export const PodcastSourceConfigSchema = z.object({
+  feedUrl: z.string().url(),
+  count: z.number().int().positive().default(5),
+  episodeIds: z.array(z.string().min(1)).min(1).optional(),
+})
+// knip-ignore -- public API type for source config authors
+export type PodcastSourceConfig = z.infer<typeof PodcastSourceConfigSchema>
 
 export const SkillSourceConfigSchema = z.object({
   repoOwner: z.string().min(1),

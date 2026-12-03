@@ -1,3 +1,4 @@
+import type { PodcastEpisode } from '../../sources/podcast-rss/index.js'
 import type { SourceSpec } from '../../types.js'
 import type { LlmRunEstimate } from './llm-run-budget.js'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
@@ -6,12 +7,12 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIXTURE_FORBIDDEN_PHRASES } from '../../__fixtures__/forbidden-phrases.js'
 import { DISTILL_MAX_ATTEMPTS } from '../../distillers/build-digest.js'
-import { LLM_SDK_MAX_RETRIES, LlmOutputError } from '../../llm.js'
+import { LLM_SDK_MAX_RETRIES, LlmOutputError, transcribeCostUsd } from '../../llm.js'
 import { CONSOLIDATOR_MAX_ATTEMPTS } from '../../sources/yt-transcript/consolidator.js'
 import { LENS_MAX_ATTEMPTS } from '../../sources/yt-transcript/lens-extractors.js'
 import { SEGMENTER_MAX_ATTEMPTS } from '../../sources/yt-transcript/segmenter.js'
 import { estimateTotalCalls } from './llm-run-budget.js'
-import { estimatePromptResearchDistill } from './prompt-research-distill-estimate.js'
+import { estimatePromptResearchDistill, estimateTranscribeUsd } from './prompt-research-distill-estimate.js'
 
 function ytSpec(count: number, slug = 'yt'): SourceSpec {
   return { kind: 'yt-transcript', slug, displayName: slug, pipeline: 'deep', config: { playlistUrl: 'https://x/streams', count } }
@@ -79,6 +80,50 @@ describe('estimatePromptResearchDistill：peak（EPISODE_CONCURRENCY=3 × LENS_C
   it('skill-markdown 無扇出，peak=1；多個 source 取最大值不加總', () => {
     expect(estimatePromptResearchDistill([skillSpec()]).peak).toBe(1)
     expect(estimatePromptResearchDistill([ytSpec(1), skillSpec()]).peak).toBe(3)
+  })
+})
+
+describe('estimatePromptResearchDistill：podcast-rss', () => {
+  const podSpec: SourceSpec = { kind: 'podcast-rss', slug: 'pod', displayName: 'pod', pipeline: 'deep', config: { feedUrl: 'https://x/feed.xml', count: 5 } }
+  const ep = (durationSec: number | null, enclosureBytes: number | null): PodcastEpisode => ({
+    episodeId: 'e',
+    title: 'e',
+    publishedAt: null,
+    enclosureUrl: 'https://x/e.mp3',
+    enclosureType: 'audio/mpeg',
+    enclosureBytes,
+    durationSec,
+    pageUrl: null,
+  })
+
+  it('每段轉寫 1 次：段數取片長與檔案大小切段後較多的那個，再加上與 YouTube 相同的蒸餾呼叫', () => {
+    // 40 分鐘 10 MB → 依片長 2 段；20 分鐘 30 MB → 依大小 3 段；片長與大小都不明 → 1 段。
+    const episodes = [ep(2400, 10_000_000), ep(1200, 30_000_000), ep(null, null)]
+    const e = estimatePromptResearchDistill([podSpec], { pod: episodes })
+    const stt = e.terms.find(t => t.label.includes('語音轉文字'))
+    expect(stt?.units).toBe(6)
+    expect(stt?.callsPerUnit).toBe(1)
+    expect(estimateTotalCalls(e)).toBe(6 + 3 * YT_PER_EPISODE + YT_PER_RUN)
+    expect(e.peak).toBe(9)
+  })
+
+  it('沒有選集結果時以 count 當集數、每集 1 段', () => {
+    const e = estimatePromptResearchDistill([podSpec])
+    expect(e.terms.find(t => t.label.includes('語音轉文字'))?.units).toBe(5)
+    expect(estimateTotalCalls(e)).toBe(5 + 5 * YT_PER_EPISODE + YT_PER_RUN)
+  })
+})
+
+describe('estimateTranscribeUsd', () => {
+  const ep = (durationSec: number | null): PodcastEpisode => ({ episodeId: 'e', title: 'e', publishedAt: null, enclosureUrl: 'https://x/e.mp3', enclosureType: 'audio/mpeg', enclosureBytes: null, durationSec, pageUrl: null })
+
+  it('按片長乘每分鐘單價加總，片長不明的集數另外計數', () => {
+    expect(estimateTranscribeUsd({ pod: [ep(3600), ep(1800), ep(null)] })).toEqual({
+      episodes: 3,
+      minutes: 90,
+      usd: transcribeCostUsd(5400),
+      episodesWithoutDuration: 1,
+    })
   })
 })
 

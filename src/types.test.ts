@@ -107,9 +107,12 @@ describe('sourceKindSchema', () => {
     expect(SourceKindSchema.parse(kind)).toBe(kind)
   })
 
-  it('rejects unknown kind (podcast-rss was dropped with Gemini STT)', () => {
+  it('rejects unknown kind', () => {
     expect(() => SourceKindSchema.parse('pdf')).toThrow()
-    expect(() => SourceKindSchema.parse('podcast-rss')).toThrow()
+  })
+
+  it('accepts podcast-rss', () => {
+    expect(SourceKindSchema.parse('podcast-rss')).toBe('podcast-rss')
   })
 })
 
