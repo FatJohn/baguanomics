@@ -110,8 +110,24 @@
 | distill 同時給了 `--url`、`--playlist`、`--skill`、`--file` 其中兩個以上 | 印出收到的來源參數與用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 只留一個來源參數，其餘分開跑 |
 | `--kind` 跟來源的類型不符，濾掉了全部來源 | 開跑前丟錯並寫出來源類型與 `--kind` 的值，以 1 結束，沒有建 run 目錄、沒有呼叫 LLM；`--dry-run` 在 stderr 提醒真跑會停下 | 拿掉 `--kind` 或改成來源的類型 |
 | compile 缺 `--run` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |
+| metrics 缺 `--run` 或 `--items` | 印出用法後以 2 結束 | 補上參數 |
+| metrics 的總表有決定欄留空的列 | 印出花費與未決定的編號，不印採用率，以 1 結束 | 填完那些列的決定欄再跑 |
+| metrics 的總表決定欄不是三個合法值之一，或類型欄不是框架／用詞／紅線 | 丟錯並指出第幾行、哪個編號，以 1 結束 | 改成「採用」「改寫後採用」「不採用」其中之一 |
 | 彙整稿三次都命中禁用語 | distill 以 1 結束；`run-log.jsonl` 的 `retry` 事件記每次命中的原因 | 重跑一次，或換素材 |
 
 ## 下一步
 
 依項目總表逐條處理。重跑 compile 會整個重建 `compiled/` 並重新編號，填在原檔的決定會消失，所以先複製一份：`cp -R <run 目錄>/compiled <run 目錄>/review`。在 `review/items.md` 讀每列連到的項目檔，於決定欄填「採用」「改寫後採用」或「不採用」。填完後，把採用與改寫後採用的項目手動寫進對應 agent 的 suanomics prompt 常數；要寫進哪些 agent 看總表的「適用 agent」欄。改完再照 suanomics 的 [目標 prompt 規格的〈一致性怎麼維持〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#一致性怎麼維持) 重產規格檔。
+
+## 衡量一次 run
+
+決定欄填完後，用 `pnpm metrics` 算這次 run 的採用率與花費，格式固定，可以貼進 issue 和上一次比。它不呼叫 LLM、不寫任何檔案，結果只印在 stdout：
+
+```bash
+pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md
+```
+
+- 採用率：決定為「採用」或「改寫後採用」的項目數 ÷ 總表項目數，框架、用詞、紅線分開算，另給合計。有任一列決定欄留空時，只列出未決定的編號、不算採用率，以 1 結束。
+- 花費：`llm-usage.json` 的總花費、呼叫次數與 token；集數是 `run-log.jsonl` 的 `segmenter.done` 筆數，只跑 skill 或本機檔的 run 沒有這個檔，算 0 集；每集花費、每個採用項目花費，以及各 stage 的次數、花費與占比。
+
+數字的定義與為什麼這樣算見 [#11 的結論留言](https://github.com/FatJohn/baguanomics/issues/11)。

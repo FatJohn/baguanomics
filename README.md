@@ -12,6 +12,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 3. 先看估算不花錢：`pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url '<YouTube 影片網址>' --dry-run`。
 4. 真跑蒸餾：拿掉 `--dry-run`，完成後最後一行印出 run 目錄。
 5. 編譯候選：`pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents`。
+6. 審完項目總表後算衡量數字：`pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md`，見 [使用指南〈衡量一次 run〉](docs/usage.md#衡量一次-run)。
 
 ## 輸入：目標 prompt 規格檔
 
