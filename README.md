@@ -33,7 +33,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 | `--skill owner/repo:path` | GitHub 上的 skill markdown |
 | `--file <路徑>` | 本機文字檔 |
 
-四個參數至少給一個，都不給時印出用法並以 2 結束，不呼叫 LLM（含 `--dry-run`）。
+四個參數一次只給一個（`--url` 可重複）。都不給或值只有空白（例如 `--url "$URL"` 而 `URL` 沒設定）時印出用法，給了兩個以上時另外印出收到的來源參數，都以 2 結束，不呼叫 LLM（含 `--dry-run`）。
 
 YouTube 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill 與文字檔只走 distill。
 

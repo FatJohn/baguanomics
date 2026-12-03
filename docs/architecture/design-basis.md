@@ -80,7 +80,7 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 | consolidator | 把各集的 lens 結果寫成一份跨集彙整稿，並做合規掃描 | `CONSOLIDATOR_MAX_ATTEMPTS` | 每個來源一次 |
 | distill | 從彙整稿取出 digest | `DISTILL_MAX_ATTEMPTS` | 每個來源一次 |
 
-多個來源之間依序跑；尖峰並行是 `EPISODE_CONCURRENCY` 乘 `LENS_CONCURRENCY`。segmenter、lens、consolidator 三段的完成、重試與截斷事件寫進 run 目錄的 `run-log.jsonl`；distill 段不寫事件。
+一次 distill 只跑一個來源；尖峰並行是 `EPISODE_CONCURRENCY` 乘 `LENS_CONCURRENCY`。segmenter、lens、consolidator 三段的完成、重試與截斷事件寫進 run 目錄的 `run-log.jsonl`；distill 段不寫事件。
 
 ## 框架出處
 

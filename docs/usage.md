@@ -90,7 +90,7 @@
 | 參數 | 作用 |
 |---|---|
 | `--out <目錄>` | run 目錄建在哪裡，預設 `out` |
-| `--kind <類型>` | 只跑某一類來源：`yt-transcript`、`skill-markdown`、`custom-text` |
+| `--kind <類型>` | 確認來源類型是 `yt-transcript`、`skill-markdown` 或 `custom-text` 其中指定的那一類，不符時真跑在開跑前停下 |
 | `--yes` | 估算超過 500 次呼叫或尖峰並行超過 10 時仍然執行 |
 | `--skip-no-captions` | 跳過開跑前確定沒有字幕的影片，只跑其餘影片；真跑時跳過的影片印在 stderr，dry-run 列在 `skipped` |
 
@@ -106,7 +106,9 @@
 | 加了 `--skip-no-captions` 但全部影片都抓不到字幕 | 丟錯「沒有剩下可跑的來源」，以 1 結束，沒有呼叫 LLM | 換有字幕的影片 |
 | `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model 與它的 provider | 改用列出的 model，並在 `.env` 填那一家的 API key |
 | 規格檔格式不符 | 丟錯並指出哪個檔缺哪個段落 | 在 suanomics 重產規格檔 |
-| distill 沒給 `--url`、`--playlist`、`--skill`、`--file` 任何一個 | 印出用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 補上一個來源參數 |
+| distill 沒給 `--url`、`--playlist`、`--skill`、`--file` 任何一個，或值只有空白 | 印出用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 補上一個來源參數 |
+| distill 同時給了 `--url`、`--playlist`、`--skill`、`--file` 其中兩個以上 | 印出收到的來源參數與用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 只留一個來源參數，其餘分開跑 |
+| `--kind` 跟來源的類型不符，濾掉了全部來源 | 開跑前丟錯並寫出來源類型與 `--kind` 的值，以 1 結束，沒有建 run 目錄、沒有呼叫 LLM；`--dry-run` 在 stderr 提醒真跑會停下 | 拿掉 `--kind` 或改成來源的類型 |
 | compile 缺 `--run` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |
 | 彙整稿三次都命中禁用語 | distill 以 1 結束；`run-log.jsonl` 的 `retry` 事件記每次命中的原因 | 重跑一次，或換素材 |
 

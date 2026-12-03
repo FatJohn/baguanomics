@@ -46,26 +46,61 @@ export function parseSkillAdHoc(arg: string): SourceSpec {
 
 const USAGE = '用法：pnpm distill --specs <suanomics/docs/prompt-specs/agents> 加上來源參數 --url \'<影片網址>\'（可重複）、--playlist \'<直播頁網址>\'、--skill <owner>/<repo>:<路徑> 或 --file <路徑> 其中之一'
 
-function hasSource(opts: DistillOpts): boolean {
-  return (opts.url !== undefined && opts.url.length > 0) || Boolean(opts.playlist || opts.skill || opts.file)
+type SourceArgs = Pick<DistillOpts, 'url' | 'playlist' | 'skill' | 'file'>
+
+/** 只有空白當成沒給：加了引號但沒設定的 shell 變數會傳進空字串。 */
+function nonBlankUrls(url: readonly string[] | undefined): string[] {
+  return (url ?? []).filter(u => u.trim() !== '')
+}
+
+function givenSourceFlags(opts: SourceArgs): string[] {
+  const given: [string, boolean][] = [
+    ['--url', nonBlankUrls(opts.url).length > 0],
+    ['--playlist', Boolean(opts.playlist?.trim())],
+    ['--skill', Boolean(opts.skill?.trim())],
+    ['--file', Boolean(opts.file?.trim())],
+  ]
+  return given.filter(([, has]) => has).map(([flag]) => flag)
+}
+
+function exitOnBadSourceArgs(opts: SourceArgs): void {
+  const flags = givenSourceFlags(opts)
+  if (flags.length === 1)
+    return
+  if (flags.length > 1)
+    console.error(`一次只能給一個來源參數，收到 ${flags.join('、')}`)
+  console.error(USAGE)
+  process.exit(2)
 }
 
 /** --url／--playlist／--skill／--file／--kind／--count 覆寫全部套用完之後的最終 specs。 */
 export function resolveDistillSpecs(opts: DistillOpts): SourceSpec[] {
   let specs: SourceSpec[] = []
-  if (opts.url && opts.url.length > 0)
-    specs = [{ kind: 'yt-transcript', slug: 'adhoc-youtube', displayName: 'YouTube', pipeline: 'deep', config: { videoUrls: opts.url } }]
-  else if (opts.playlist)
+  const urls = nonBlankUrls(opts.url)
+  if (urls.length > 0)
+    specs = [{ kind: 'yt-transcript', slug: 'adhoc-youtube', displayName: 'YouTube', pipeline: 'deep', config: { videoUrls: urls } }]
+  else if (opts.playlist?.trim())
     specs = [{ kind: 'yt-transcript', slug: 'adhoc-youtube-streams', displayName: 'YouTube streams', pipeline: 'deep', config: { playlistUrl: opts.playlist } }]
-  else if (opts.skill)
+  else if (opts.skill?.trim())
     specs = [parseSkillAdHoc(opts.skill)]
-  else if (opts.file)
+  else if (opts.file?.trim())
     specs = [{ kind: 'custom-text', slug: 'custom', displayName: 'custom', pipeline: 'light', config: { filePath: opts.file } }]
   if (opts.kind)
     specs = specs.filter(s => s.kind === opts.kind)
   if (typeof opts.count === 'number')
     specs = specs.map(s => (s.kind === 'yt-transcript' && s.config.playlistUrl ? { ...s, config: { ...s.config, count: opts.count } } : s))
   return specs
+}
+
+/** 一次只有一個來源，--kind 不符就等於濾掉全部來源，要在建 run 目錄前擋下。 */
+function kindBlocker(opts: DistillOpts): string | null {
+  const { kind, ...rest } = opts
+  if (!kind)
+    return null
+  const kinds = [...new Set(resolveDistillSpecs(rest).map(s => s.kind))]
+  if (kinds.length === 0 || kinds.includes(kind))
+    return null
+  return `--kind ${kind} 濾掉了全部來源（來源類型：${kinds.join('、')}），沒有呼叫 LLM`
 }
 
 const NO_SPECS_LEFT = '跳過沒字幕的影片後沒有剩下可跑的來源'
@@ -84,10 +119,7 @@ function captionBlocker(opts: DistillOpts, captions: readonly CaptionCheck[], sp
 }
 
 export async function runDistill(opts: DistillOpts): Promise<string> {
-  if (!hasSource(opts)) {
-    console.error(USAGE)
-    process.exit(2)
-  }
+  exitOnBadSourceArgs(opts)
   const resolved = resolveDistillSpecs(opts)
   const forbiddenPhrases = unionForbiddenPhrases(await loadSpecs(resolve(opts.specs)))
   const captions = await checkCaptions(resolved)
@@ -95,7 +127,7 @@ export async function runDistill(opts: DistillOpts): Promise<string> {
   const { kept, empty } = splitEmptySources(resolved, captions)
   // 沒帶旗標又有缺時真跑會停下，dry-run 照原本的集數估算。
   const specs = opts.skipNoCaptions || missing.length === 0 ? pinCheckedVideos(kept, captions) : kept
-  const blocker = captionBlocker(opts, captions, specs, empty)
+  const blocker = kindBlocker(opts) ?? captionBlocker(opts, captions, specs, empty)
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
   const runDir = resolve(opts.out, `${runId}-run`)
   const estimate = estimatePromptResearchDistill(specs)
@@ -151,7 +183,7 @@ export async function runDistill(opts: DistillOpts): Promise<string> {
   return runDir
 }
 
-function parseCli(argv: string[]): DistillOpts {
+export function parseCli(argv: string[]): DistillOpts {
   const { values } = parseArgs({
     args: argv,
     options: {
@@ -168,6 +200,8 @@ function parseCli(argv: string[]): DistillOpts {
       'skip-no-captions': { type: 'boolean', default: false },
     },
   })
+  const url = values.url && nonBlankUrls(values.url)
+  exitOnBadSourceArgs({ ...(url ? { url } : {}), ...(values.playlist ? { playlist: values.playlist } : {}), ...(values.skill ? { skill: values.skill } : {}), ...(values.file ? { file: values.file } : {}) })
   if (!values.specs)
     throw new Error('需要 --specs <suanomics/docs/prompt-specs/agents 目錄>：禁用語從規格檔讀')
   if (values.kind !== undefined && !['yt-transcript', 'skill-markdown', 'custom-text'].includes(values.kind))
@@ -178,7 +212,7 @@ function parseCli(argv: string[]): DistillOpts {
     dryRun: values['dry-run'],
     yes: values.yes,
     skipNoCaptions: values['skip-no-captions'],
-    ...(values.url ? { url: values.url } : {}),
+    ...(url && url.length > 0 ? { url } : {}),
     ...(values.playlist ? { playlist: values.playlist } : {}),
     ...(values.skill ? { skill: values.skill } : {}),
     ...(values.file ? { file: values.file } : {}),
