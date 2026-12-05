@@ -7,7 +7,7 @@
 
 ## 專案是什麼
 
-baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、podcast 音檔轉成的逐字稿、skill markdown、本機文字檔）蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。系統是三支手動執行的 CLI（`pnpm distill`、`pnpm compile`、`pnpm metrics`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔、只寫自己的輸出目錄；候選要不要併進 suanomics 由人在項目總表上逐條決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [使用指南](docs/usage.md)。
+baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、podcast 音檔轉成的逐字稿、skill markdown、本機文字檔）蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。系統是四支手動執行的 CLI（`pnpm distill`、`pnpm compile`、`pnpm metrics`、`pnpm gap`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔與公開網站的報告頁、只寫自己的輸出目錄；候選要不要併進 suanomics 由人在項目總表上逐條決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [使用指南](docs/usage.md)。
 
 ## 指令
 
@@ -26,6 +26,8 @@ pnpm distill --specs <suanomics>/docs/prompt-specs/agents --url '<YouTube 影片
 pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
 # 不呼叫 LLM：從 run 目錄與已填決定欄的項目總表算採用率與花費
 pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md
+# 不花錢：讀報告頁與字幕，只印估算；拿掉 --dry-run 會花 LLM 費用
+pnpm gap --specs <suanomics>/docs/prompt-specs/agents --date <報告日 YYYY-MM-DD> --url '<當天節目的 YouTube 影片網址>' --dry-run
 ```
 
 CI（`.github/workflows/ci.yml`）在每個 PR 與 `main` 的 push 跑上面六條檢查與〈機械守門〉列的其他 CI 檢查。CI 不跑 distill，不需要 LLM 的 API key。不帶 `--dry-run` 的 `pnpm distill` 會花 LLM 費用，規則見下方〈LLM 與花費〉。

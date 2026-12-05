@@ -15,14 +15,14 @@ baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分�
 |---|---|
 | 介面是檔案 | 與 suanomics 之間沒有 package 依賴；輸入是 suanomics 產生的規格檔，輸出是本 repo 自己目錄下的候選與 diff |
 | 人決定併入 | 工具只產候選，不改 suanomics；要不要採用由人在項目總表上逐條決定 |
-| 合規 | 投信投顧法禁用語來自規格檔；沒有禁用語清單時 distill 拒絕執行，帶禁用語的框架與術語不進候選 |
+| 合規 | 投信投顧法禁用語來自規格檔；沒有禁用語清單時 distill 與 gap 拒絕執行，帶禁用語的框架與術語不進候選 |
 | 花費 | 開跑前估算呼叫數與尖峰並行，執行中累計花費達上限就停 |
 
 拆成獨立 repo 的理由見 suanomics 的 [Prompt 研究工具拆成獨立 repo，介面是檔案](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0008-split-prompt-research.md)。
 
 ## 系統形狀
 
-系統是三支依序執行的 CLI，沒有 server、排程與資料庫；彼此之間靠 run 目錄裡的檔案銜接。
+系統是四支手動執行的 CLI，沒有 server、排程與資料庫。distill、compile、metrics 依序執行，彼此之間靠 run 目錄裡的檔案銜接；gap 獨立執行，不讀也不產生其他三支的檔。
 
 ```mermaid
 flowchart LR
@@ -37,6 +37,12 @@ flowchart LR
   OUT --> H["人在項目總表上逐條決定是否併入 suanomics"]
   H -->|填好決定欄的總表| M
   M --> MET["採用率與花費（印在 stdout）"]
+  SITE["suanomics 公開網站<br/>報告日的講義頁"] -->|HTTP GET| G["pnpm gap"]
+  YT["當天節目的 YouTube 逐字稿"] --> G
+  SPEC -->|禁用語| G
+  G -->|AI SDK| LLM
+  G --> GAP["gap 目錄<br/>落差清單、llm-usage.json"]
+  GAP --> H2["人判斷落差成因，要改 prompt 就在 suanomics 開票"]
 ```
 
 | 部分 | 職責 | 位置 |
@@ -50,6 +56,7 @@ flowchart LR
 | 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
 | compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
 | metrics CLI | 從填好決定欄的項目總表算採用率，從 `llm-usage.json` 與 `run-log.jsonl` 算花費，只印到 stdout；不呼叫 LLM、不寫檔 | `src/cli/prompt-research-metrics.ts`、`src/metrics/` |
+| gap CLI | 讀報告日的講義全文與當天節目的逐字稿，LLM 把報告拆成面向、逐支影片比對，寫出落差清單；報告頁或字幕取不到時在呼叫 LLM 前停下 | `src/cli/gap-diff.ts`、`src/gap/` |
 | LLM 呼叫層 | 僅有的兩個 LLM 入口、記帳與花費上限 | `src/llm.ts` |
 | 搬來的程式 | 從 suanomics 複製的合規 helper 與批次門檻，檔頭註解記來源路徑 | `src/vendor/` |
 
@@ -61,9 +68,13 @@ flowchart LR
 |---|---|
 | 讀 | `--specs` 指向 suanomics 的 `docs/prompt-specs/agents/`，每個 agent 一份規格檔；讀哪四樣見 [README 的〈輸入：目標 prompt 規格檔〉](../../README.md#輸入目標-prompt-規格檔) |
 | 寫 | 只寫 `--out`（預設 `out/`，不進 git）底下的 run 目錄 |
+| 讀（gap） | `pnpm gap` 對 suanomics 公開網站的報告頁 `https://suanomics.everbegin.net/d/<報告日>/` 做不帶憑證的 HTTP GET，取講義全文；不讀 suanomics 的資料庫、R2 或 Actions artifact |
+| 產出用途（gap） | 落差清單只寫 `--out`，給維護者判斷落差來自 prompt、市場資料序列或語料；要改 prompt 由人在 suanomics 開票，工具不歸因、不發布 |
 | 程式 | 沒有 package 依賴；需要共用的程式複製到 `src/vendor/` |
 
 規格檔的格式由 suanomics 決定，寫在它的 [目標 prompt 規格的〈格式〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#格式)。解析器只認那份文件列的結構，認不出就丟錯：缺 `- agent:`、`- frame-style:`、`## 現行 prompt` 段，或 prompt 的 fence 不合規定，都會讓執行失敗，不會帶著殘缺的規格繼續跑。
+
+報告頁的結構由 suanomics 網站決定，解析器只認講義正文的段落：重點、導讀、各篇詳解與正反觀點，不收詞條解釋、出處與線索。網站對沒有報告的日期（非交易日、尚未發布）回首頁，頁面的 canonical 網址不是該日就丟錯，不拿日期最晚的一份充數；缺段落或段落結構認不出也丟錯。
 
 合規檢查用的禁用語清單、抽象評價贅詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。consolidator 與兩個 distiller 的 prompt 文字裡寫了幾個禁用詞當改寫範例（consolidator 另有一張「禁用詞→建議替代詞」對照），那是給模型的示範，掃描與過濾只用規格檔的清單。
 
@@ -103,6 +114,17 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 
 `unsourcedClaim` 是框架含具體數字或「歷史經驗」類說法、而素材沒講來源；判斷由模型做，不上網查證數字。沒有 `sources` 的 merged draft 讀不進 compile，這個欄位加上之前的 run 目錄要重跑 distill 才能編譯。
 
+## 缺口對照
+
+`pnpm gap` 把 suanomics 一天的報告與當天的財經節目逐面向比對，只列兩種落差：節目分析了、報告沒提到（missing），以及兩邊講同一面向但方向相反（opposite）。解讀來源只用 YouTube 逐字稿，新聞網站與搜尋 API 的條款多半禁止轉載，不接。
+
+| 段 | 做什麼 | 重試上限 | 並行 |
+|---|---|---|---|
+| report-aspects | 把講義全文拆成面向，每個面向帶報告說法與原文片段 | `REPORT_ASPECTS_MAX_ATTEMPTS` | 每個 run 一次 |
+| compare | 報告面向對一支影片的逐字稿，列出落差，每條帶節目原話與秒數 | `COMPARE_MAX_ATTEMPTS` | 同時比對的影片數上限 `COMPARE_CONCURRENCY` |
+
+出處由程式對照，不信模型：報告面向的原文片段要在講義全文裡找得到，節目原話要在模型給的秒數前 30 秒到後 90 秒的字幕裡找得到（都忽略空白）；方向相反的落差要對到存在的報告面向。對不上的項目丟掉，列在落差清單最後，讓讀的人知道清單不是模型輸出的全部。
+
 ## 合規
 
 禁用語的檢查分三處，各擋不同的東西：
@@ -125,7 +147,7 @@ lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘�
 
 | 道 | 時機 | 位置 |
 |---|---|---|
-| 開跑前的估算閘 | distill 開頭，依來源與各段重試上限估最壞呼叫數與尖峰並行，超過門檻要 `--yes` | `src/cli/lib/prompt-research-distill-estimate.ts`、`src/cli/lib/llm-run-budget.ts` |
+| 開跑前的估算閘 | distill 與 gap 開頭，依來源與各段重試上限估最壞呼叫數與尖峰並行，超過門檻要 `--yes` | `src/cli/lib/prompt-research-distill-estimate.ts`、`src/cli/lib/llm-run-budget.ts` |
 | 執行中的花費上限 | 每次呼叫送出前比對 process 內帳本的累計花費；語音轉文字的花費按音檔長度送出前就知道，連這一段一起算 | `src/llm.ts` |
 
 帳本只存在單次執行的 process 內，結束時寫成 run 目錄的 `llm-usage.json`；跨次執行的累計量沒有機制會擋。model 只能選 `MODEL_PRICING` 有價格的，沒有價格就無法記帳，`resolveModel` 會丟錯。
