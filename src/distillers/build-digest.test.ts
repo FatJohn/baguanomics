@@ -112,7 +112,7 @@ describe('toDigest：框架出處', () => {
     expect(d.analystFrames.map(f => [f.citedSource, f.unsourcedClaim])).toEqual([['美國勞工統計局', false], [null, true]])
   })
 
-  it.each(['gov類政策文件', 'gov', 'Market_Data 類數據', 'media類', 'academic 類型研究', 'corporate型財報', 'other類'])(
+  it.each(['gov類政策文件', 'gov', 'Market_Data 類數據', 'media類', 'academic 類型研究', 'corporate型財報', 'other類', 'gov 政策文件', 'Gov/政策文件', '(gov)政策文件', 'gov：政策文件', 'market data類', 'gov類\n政策文件'])(
     '引用來源「%s」是來源分組類型而不是講者說出的名稱，不留引述、標為出處不明',
     (cited) => {
       const d = toDigest(response([frame({ citedSource: cited, sourceRefs: [{ episodeId: 'vidA', startSec: 1, endSec: 2 }] })]), ytMeta)

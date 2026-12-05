@@ -76,8 +76,9 @@ export function droppedFrames(res: DigestResponse, meta: DigestMeta): DroppedFra
 }
 
 // 彙整稿的〈Cited Sources〉依 cited_sources lens 的 type 分組，模型曾把「gov類政策文件」這種分組標籤填進引用來源（#56）；
-// 只認「類型代碼本身」或「代碼後接 類／型」，真名裡剛好含 media、corporate 等字（MediaTek、Corporate Finance Institute）不受影響。
-const SOURCE_TYPE_LABEL = new RegExp(`^(?:${CitedSourceSchema.shape.type.options.join('|')})(?:\\s*[類型].*)?$`, 'i')
+// 只認「類型代碼本身」或「代碼（可夾空白、括號、冒號、斜線）後接中文」，真名裡剛好含 media、corporate 等字（MediaTek、Corporate Finance Institute）不受影響。
+const SOURCE_TYPE_CODES = CitedSourceSchema.shape.type.options.map(t => t.replace('_', '[_ ]')).join('|')
+const SOURCE_TYPE_LABEL = new RegExp(`^[(（]?(?:${SOURCE_TYPE_CODES})[\\s:：/／()（）-]*(?:\\p{Script=Han}.*)?$`, 'isu')
 
 function citedFields(f: Pick<DigestResponse['analystFrames'][number], 'citedSource' | 'unsourcedClaim'>): { citedSource: string | null, unsourcedClaim: boolean } {
   const cited = f.unsourcedClaim ? null : (f.citedSource?.trim() || null)
