@@ -137,3 +137,24 @@ pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md
 - 花費：`llm-usage.json` 的總花費、呼叫次數與 token；集數是 `run-log.jsonl` 的 `segmenter.done` 筆數，只跑 skill 或本機檔的 run 沒有這個檔，算 0 集；每集花費、每個採用項目花費，以及各 stage 的次數、花費與占比。
 
 數字的定義與為什麼這樣算見 [#11 的結論留言](https://github.com/FatJohn/baguanomics/issues/11)。
+
+## 對照節目與當日報告
+
+`pnpm gap` 列出當天節目分析了、suanomics 報告沒提到或方向相反的面向，落差成因由你判斷，要改 prompt 就在 suanomics 開票。
+
+1. 先看估算，不花錢；這一步會讀報告頁與字幕，任一取不到就以 1 結束：
+
+   ```bash
+   pnpm gap --specs <suanomics>/docs/prompt-specs/agents --date <報告日 YYYY-MM-DD> --url '<當天節目的 YouTube 影片網址>' --dry-run
+   ```
+
+2. 拿掉 `--dry-run` 真跑，完成後最後一行印出輸出目錄。
+3. 讀輸出目錄的 `gaps.md`：每條落差有面向、節目說法、節目原話與帶秒數的影片網址，以及報告原文片段或「沒提到」。
+
+| 狀況 | 表現 | 處理 |
+|---|---|---|
+| 該日沒有報告（非交易日或尚未發布） | 丟錯並寫出網站回的 canonical 網址，以 1 結束，沒有呼叫 LLM | 改用有報告的日期 |
+| 估算超過門檻又沒加 `--yes` | 印出逐項估算後以 3 結束，沒有呼叫 LLM | 少給幾個 `--url`；確定要跑才加 `--yes` |
+| 報告頁回非 2xx | 丟錯並寫出狀態碼，以 1 結束，沒有呼叫 LLM | 稍後再試 |
+| 報告頁缺重點、導讀或詳解段 | 丟錯並寫出缺的段落，以 1 結束，沒有呼叫 LLM | 網站改了頁面結構，要改 `src/gap/report-page.ts` |
+| 缺 `--date`、`--url` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |

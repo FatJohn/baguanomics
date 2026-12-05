@@ -67,6 +67,33 @@ podcast 來源開跑前（含 `--dry-run`）只抓 feed 選集，不下載音檔
 | `compiled/items/<編號>.md` | 單一項目的全文：框架含出處、whenToApply、description、questions；用詞含避免用詞與理由；紅線只給 synthesizer 樣式的 agent |
 | `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數、出處不明的框架數（`unsourcedFrames`），與每個項目的編號、類型、來源、適用 agent、檔案（`items`） |
 
+## 缺口對照：pnpm gap
+
+比對報告日的 suanomics 報告與當天的財經節目，列出節目分析了、報告沒提到或方向相反的面向，每條附節目原話與帶秒數的影片網址，以及報告原文片段或「沒提到」。
+
+```bash
+pnpm gap --specs <suanomics>/docs/prompt-specs/agents --date 2026-12-01 --url '<當天節目的 YouTube 影片網址>' --dry-run
+```
+
+| 參數 | 作用 |
+|---|---|
+| `--date <YYYY-MM-DD>` | 報告日，必填 |
+| `--url <網址>`（可重複） | 當天節目的 YouTube 影片，必填，要有字幕；同一支影片給兩次只比對一次 |
+| `--specs <目錄>` | 規格檔目錄，必填；只讀禁用語，沒有禁用語就拒絕執行 |
+| `--out <目錄>` | 輸出建在哪裡，預設 `out` |
+| `--dry-run`、`--yes` | 同 distill：只印估算不呼叫 LLM；估算超過門檻仍執行 |
+
+報告從 `https://suanomics.everbegin.net/d/<報告日>/` 以不帶憑證的 HTTP GET 讀取。報告頁取不到、該日沒有報告或解析不出講義全文時丟錯，以 1 結束，不呼叫 LLM；`--dry-run` 也會先讀報告頁與字幕。每個 run 呼叫 report-aspects 一次、每支影片 compare 一次，花費控制與 distill 相同。
+
+輸出在 `<out>/<時間>-gap/`：
+
+| 檔 | 內容 |
+|---|---|
+| `gaps.md` | 落差清單；出處對不上而丟掉的項目列在最後 |
+| `gaps.json` | 同一份結果的結構化版本，含報告面向清單 |
+| `report.md` | 讀到的講義全文 |
+| `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費，失敗的 run 也會寫 |
+
 ## 開發
 
 ```bash
