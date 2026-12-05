@@ -31,7 +31,8 @@ const USAGE = '用法：pnpm gap --specs <suanomics/docs/prompt-specs/agents> --
 export async function runGapDiff(opts: GapDiffOpts): Promise<string> {
   const forbiddenPhrases = unionForbiddenPhrases(await loadSpecs(resolve(opts.specs)))
   const report = await fetchReport(opts.date)
-  const programs = await pMap(opts.url, 3, videoInputFromUrl)
+  // 同一支影片的不同網址寫法只比對一次，免得重複付費、清單重複。
+  const programs = (await pMap(opts.url, 3, videoInputFromUrl)).filter((p, i, all) => all.findIndex(q => q.episodeId === p.episodeId) === i)
   const estimate = estimateGapDiff(programs.length)
   const runId = new Date().toISOString().replace(/[:.]/g, '-')
   const runDir = resolve(opts.out, `${runId}-gap`)

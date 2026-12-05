@@ -20,11 +20,22 @@ describe('parseReportHtml', () => {
     expect(r.text).toContain('可能推翻主軸的風險')
   })
 
+  it('正文裡標成詞條的術語保留原字', () => {
+    expect(parseReportHtml(PAGE, '2026-12-01').text).toContain('費城半導體指數上漲 2.74%、加權指數上漲 4.61% 收在 41,120 點')
+  })
+
+  it('有的報告沒有正反觀點段，照樣解析', () => {
+    const noViews = PAGE.replace(/<section[^>]* id="views"[\s\S]*?<\/section>/, '')
+    const r = parseReportHtml(noViews, '2026-12-01')
+    expect(r.text).toContain('詳解 3／3')
+    expect(r.text).not.toContain('正反觀點')
+  })
+
   it('不收詞條解釋、出處列、回到重點連結與語音段', () => {
     const r = parseReportHtml(PAGE, '2026-12-01')
     expect(r.text).not.toContain('由在美國掛牌的主要半導體公司組成')
     expect(r.text).not.toContain('關閉')
-    expect(r.text).not.toContain('回到重點')
+    expect(r.text).not.toContain('回到本日必考重點')
     expect(r.text).not.toContain('AI股續揚　美股開高')
     expect(r.text).not.toContain('收聽今日講義')
   })
@@ -48,6 +59,8 @@ describe('parseReportHtml', () => {
   it('解碼 HTML entity', () => {
     const withEntity = PAGE.replace('昨日報導指出', '昨日報導&amp;指出&#x3001;&lt;')
     expect(parseReportHtml(withEntity, '2026-12-01').text).toContain('昨日報導&指出、<')
+    const invalid = PAGE.replace('昨日報導指出', '昨日報導&#x110000;指出')
+    expect(parseReportHtml(invalid, '2026-12-01').text).toContain('昨日報導&#x110000;指出')
   })
 })
 

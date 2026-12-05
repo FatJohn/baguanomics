@@ -45,6 +45,12 @@ describe('renderGapList', () => {
     expect(md).toContain('捏造：原話不在 0:00–1:35 的字幕裡')
   })
 
+  it('標題裡的方括號跳脫，不弄壞連結', () => {
+    const md = renderGapList({ ...INPUT, programs: INPUT.programs.map(p => ({ ...p, title: '[LIVE] 盤前' })) })
+    expect(md).toContain('[\\[LIVE\\] 盤前 1:30](https://www.youtube.com/watch?v=abcdefghijk&t=90s)')
+    expect(md).toContain('- [\\[LIVE\\] 盤前](https://www.youtube.com/watch?v=abcdefghijk)')
+  })
+
   it('沒有落差時寫明沒有', () => {
     expect(renderGapList({ ...INPUT, gaps: [], droppedGaps: [] })).toContain('沒有找到落差')
   })

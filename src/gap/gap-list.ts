@@ -15,6 +15,10 @@ export interface GapListInput {
 
 const KIND_LABEL: Record<Gap['kind'], string> = { missing: '報告沒提到', opposite: '方向相反' }
 
+function linkText(s: string): string {
+  return s.replace(/[[\]]/g, m => `\\${m}`)
+}
+
 export function timestampUrl(videoId: string, sec: number): string {
   return `https://www.youtube.com/watch?v=${videoId}&t=${sec}s`
 }
@@ -27,7 +31,7 @@ function gapBlock(n: number, g: Gap, input: GapListInput): string {
     `## ${n}. ${g.aspect}（${KIND_LABEL[g.kind]}）`,
     '',
     `- 節目：${g.programClaim}`,
-    `- 節目原話：「${g.programQuote}」，[${program?.title ?? g.episodeId} ${formatTimestamp(g.startSec)}](${timestampUrl(g.episodeId, g.startSec)})`,
+    `- 節目原話：「${g.programQuote}」，[${linkText(program?.title ?? g.episodeId)} ${formatTimestamp(g.startSec)}](${timestampUrl(g.episodeId, g.startSec)})`,
     `- 報告：${reportLine}`,
   ].join('\n')
 }
@@ -40,7 +44,7 @@ export function renderGapList(input: GapListInput): string {
     `報告：[${input.report.title}](${input.report.url})`,
     '',
     '節目：',
-    ...input.programs.map(p => `- [${p.title}](${p.url})`),
+    ...input.programs.map(p => `- [${linkText(p.title)}](${p.url})`),
     '',
     input.gaps.length === 0
       ? '沒有找到落差。'

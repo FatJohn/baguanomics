@@ -93,8 +93,8 @@ describe('pnpm gap', () => {
   })
 
   it('--dry-run 印出涵蓋兩段呼叫的估算，不呼叫 LLM、不寫檔', async () => {
-    videoInputMock.mockResolvedValue(PROGRAM)
-    await runGapDiff({ ...opts, url: [URL, URL], dryRun: true })
+    videoInputMock.mockResolvedValueOnce(PROGRAM).mockResolvedValueOnce({ ...PROGRAM, episodeId: 'zyxwvutsrqp' })
+    await runGapDiff({ ...opts, url: [URL, 'https://www.youtube.com/watch?v=zyxwvutsrqp'], dryRun: true })
     const printed = JSON.parse(String(logSpy.mock.calls[0]?.[0]))
     expect(printed.estimated_calls).toBe(REPORT_ASPECTS_MAX_ATTEMPTS + 2 * COMPARE_MAX_ATTEMPTS)
     expect(printed.peak).toBe(2)
@@ -102,6 +102,13 @@ describe('pnpm gap', () => {
     expect(printed.programs).toHaveLength(2)
     expect(mockCall).not.toHaveBeenCalled()
     expect(readdirSync(out)).toEqual([])
+  })
+
+  it('同一支影片給兩次只比對一次', async () => {
+    await runGapDiff({ ...opts, url: [URL, 'https://youtu.be/abcdefghijk'], dryRun: true })
+    const printed = JSON.parse(String(logSpy.mock.calls[0]?.[0]))
+    expect(printed.programs).toHaveLength(1)
+    expect(printed.estimated_calls).toBe(REPORT_ASPECTS_MAX_ATTEMPTS + COMPARE_MAX_ATTEMPTS)
   })
 
   it('缺 --date、--url 或 --specs 時結束碼 2', async () => {
