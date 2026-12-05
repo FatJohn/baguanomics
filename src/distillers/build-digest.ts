@@ -1,5 +1,6 @@
 import type { Digest, FrameSource, SourceKind } from '../types.js'
 import type { DigestResponse } from './digest-response-schema.js'
+import { writeFileSync } from 'node:fs'
 import { ZodError } from 'zod'
 import { callStructured, LlmOutputError } from '../llm.js'
 import { DigestSchema } from '../types.js'
@@ -15,10 +16,19 @@ export interface DigestMeta {
   rawSourceRef: Digest['rawSourceRef']
   /** 逐字稿來源才有：模型回的 episodeId 只認這些集數，換成各集的影片網址；durationSec 為 0 表示片長未知，publishedAt 為 null 表示發布時間不明。 */
   episodes?: ReadonlyArray<{ episodeId: string, url: string, durationSec: number, publishedAt: string | null }>
+  /** 有框架因出處對不上被丟時，把每次嘗試的紀錄寫到這個檔；沒給就只印警告。 */
+  droppedFramesPath?: string
 }
 
 type SourceRef = DigestResponse['analystFrames'][number]['sourceRefs'][number]
 type Episode = NonNullable<DigestMeta['episodes']>[number]
+
+export interface DroppedFrame {
+  name: string
+  /** 模型回的原始值，不經任何轉換，事後才查得出是抄錯集數還是秒數。 */
+  sourceRefs: SourceRef[]
+  reasons: string[]
+}
 
 function findEpisode(episodes: readonly Episode[], r: SourceRef): Episode | undefined {
   return episodes.find(e => e.episodeId === r.episodeId) ?? episodes.find(e => r.episodeId.includes(e.episodeId))
@@ -48,6 +58,22 @@ function frameSources(refs: readonly SourceRef[], meta: DigestMeta): FrameSource
   })
 }
 
+function dropReasons(refs: readonly SourceRef[], meta: DigestMeta): string[] {
+  if (!meta.episodes)
+    return ['rawSourceRef 沒有網址也沒有檔名']
+  if (refs.length === 0)
+    return ['sourceRefs 是空的']
+  const episodes = meta.episodes
+  return refs.map(r => refProblem(r, episodes)).filter((p): p is string => p !== null)
+}
+
+/** 會被 toDigest 丟掉的框架與原因。 */
+export function droppedFrames(res: DigestResponse, meta: DigestMeta): DroppedFrame[] {
+  return res.analystFrames
+    .filter(f => frameSources(f.sourceRefs, meta).length === 0)
+    .map(f => ({ name: f.name, sourceRefs: f.sourceRefs, reasons: dropReasons(f.sourceRefs, meta) }))
+}
+
 // 一條框架對不上出處就整份重試會白花前面幾段的費用，所以只丟那一條；全部丟光時 DigestSchema 擋下並觸發重試。
 function framesWithSources(res: DigestResponse, meta: DigestMeta): Digest['analystFrames'] {
   const frames = res.analystFrames.map(({ sourceRefs, ...f }) => ({
@@ -57,8 +83,10 @@ function framesWithSources(res: DigestResponse, meta: DigestMeta): Digest['analy
     citedSource: f.unsourcedClaim ? null : (f.citedSource?.trim() || null),
   }))
   const kept = frames.filter(f => f.sources.length > 0)
-  if (kept.length < frames.length)
-    console.warn(`[distill] ${meta.sourceSlug}：${frames.length - kept.length} 條框架沒有有效出處，已丟掉`)
+  if (kept.length < frames.length) {
+    const where = meta.droppedFramesPath ? `，紀錄在 ${meta.droppedFramesPath}` : ''
+    console.warn(`[distill] ${meta.sourceSlug}：${frames.length - kept.length} 條框架沒有有效出處，已丟掉${where}`)
+  }
   return kept
 }
 
@@ -81,9 +109,16 @@ export function toDigest(res: DigestResponse, meta: DigestMeta): Digest {
 
 export async function distillToDigest(stage: string, system: string, user: string, meta: DigestMeta): Promise<Digest> {
   let lastErr: unknown = new Error(`${stage} failed after retries`)
+  const record: Array<{ attempt: number, knownEpisodeIds: string[], frames: DroppedFrame[] }> = []
   for (let attempt = 0; attempt < DISTILL_MAX_ATTEMPTS; attempt++) {
     try {
       const res = await callStructured({ stage, system, user, schema: DigestResponseSchema })
+      const dropped = droppedFrames(res, meta)
+      // 全部丟光的那次會丟錯重試，所以在 toDigest 之前寫，三次都失敗時也留得下紀錄。
+      if (dropped.length > 0 && meta.droppedFramesPath) {
+        record.push({ attempt: attempt + 1, knownEpisodeIds: (meta.episodes ?? []).map(e => e.episodeId), frames: dropped })
+        writeFileSync(meta.droppedFramesPath, JSON.stringify(record, null, 2), 'utf8')
+      }
       return toDigest(res, meta)
     }
     catch (err) {

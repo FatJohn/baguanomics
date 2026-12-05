@@ -78,5 +78,6 @@ export async function runDeepPipeline(
     consolidatedMarkdown: consolidated,
     episodes,
     promptVars,
+    runDir,
   })
 }

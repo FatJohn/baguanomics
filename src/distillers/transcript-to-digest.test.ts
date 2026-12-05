@@ -82,6 +82,15 @@ describe('buildTranscriptToDigestPrompt 依實際輸入描述素材', () => {
   })
 })
 
+describe('distillTranscriptToDigest 被丟框架紀錄', () => {
+  it('被丟框架紀錄寫在 run 目錄的 <slug>-dropped-frames.json', async () => {
+    vi.mocked(distillToDigest).mockClear()
+    const episodes = [{ episodeId: 'a', url: 'https://x.test/a', durationSec: 0, publishedAt: null, analystFrames: [] }] as unknown as EpisodeL3[]
+    await distillTranscriptToDigest({ sourceSlug: 's', sourceKind: 'podcast-rss', consolidatedMarkdown: '# md', episodes, promptVars: TEST_YT_VARS, runDir: '/run' })
+    expect(vi.mocked(distillToDigest).mock.calls[0]?.[3].droppedFramesPath).toBe('/run/s-dropped-frames.json')
+  })
+})
+
 describe('extractVideoIdsFromEpisodes', () => {
   it('pulls out episodeIds', () => {
     type MinimalEpisode = Parameters<typeof extractVideoIdsFromEpisodes>[0][0]

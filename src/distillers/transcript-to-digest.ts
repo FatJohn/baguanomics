@@ -1,6 +1,7 @@
 import type { DeepPipelinePromptVars } from '../pipeline/prompt-vars.js'
 import type { EpisodeL3 } from '../sources/yt-transcript/schemas.js'
 import type { Digest, SourceKind } from '../types.js'
+import { join } from 'node:path'
 import { distillToDigest } from './build-digest.js'
 
 /**
@@ -49,6 +50,8 @@ export interface TranscriptToDigestParams {
   consolidatedMarkdown: string
   episodes: readonly EpisodeL3[]
   promptVars: DeepPipelinePromptVars
+  /** 被丟框架的紀錄寫在這裡；沒給就不寫。 */
+  runDir?: string
 }
 
 export async function distillTranscriptToDigest(params: TranscriptToDigestParams): Promise<Digest> {
@@ -59,5 +62,6 @@ export async function distillTranscriptToDigest(params: TranscriptToDigestParams
     sourceKind: params.sourceKind,
     rawSourceRef: { url: params.episodes[0]?.url },
     episodes: params.episodes.map(ep => ({ episodeId: ep.episodeId, url: ep.url, durationSec: ep.durationSec, publishedAt: ep.publishedAt })),
+    ...(params.runDir ? { droppedFramesPath: join(params.runDir, `${params.sourceSlug}-dropped-frames.json`) } : {}),
   })
 }
