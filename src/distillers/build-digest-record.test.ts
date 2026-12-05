@@ -45,6 +45,15 @@ describe('distillToDigest：被丟框架寫進 run 目錄', () => {
     ])
   })
 
+  it('紀錄檔寫不進去時只印警告，照樣回傳 digest', async () => {
+    const path = join(dir, 'gone', 'yt-dropped-frames.json')
+    vi.mocked(callStructured).mockResolvedValueOnce(response([frame('keep', [{ episodeId: 'vidA', startSec: 1, endSec: 2 }]), frame('empty', [])]))
+    const d = await distillToDigest('distill', 's', 'u', { sourceSlug: 'yt', sourceKind: 'yt-transcript', rawSourceRef: {}, episodes, droppedFramesPath: path })
+    expect(d.analystFrames.map(f => f.name)).toEqual(['keep'])
+    expect(vi.mocked(console.warn).mock.calls.map(c => String(c[0])).join('\n')).toMatch(/被丟框架紀錄寫不進.*gone/)
+    expect(callStructured).toHaveBeenCalledTimes(1)
+  })
+
   it('沒有框架被丟時不寫檔', async () => {
     const path = join(dir, 'yt-dropped-frames.json')
     vi.mocked(callStructured).mockResolvedValueOnce(response([frame('keep', [{ episodeId: 'vidA', startSec: 1, endSec: 2 }])]))

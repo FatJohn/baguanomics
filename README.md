@@ -58,7 +58,7 @@ podcast 來源開跑前（含 `--dry-run`）只抓 feed 選集，不下載音檔
 |---|---|
 | `per-source/<slug>.json` | 每個來源的 digest |
 | `<slug>-consolidated.md` | YouTube 與 podcast 來源的跨集彙整 |
-| `<slug>-dropped-frames.json` | YouTube 與 podcast 來源有框架因出處對不上被丟時才有：每次 distill 嘗試被丟的框架名稱、模型回的原始出處值（`sourceRefs`）、被丟原因與本次的集數 id |
+| `<slug>-dropped-frames.json` | YouTube 與 podcast 來源有框架因出處對不上被丟時才有：每次 distill 嘗試（含之後重試成功、被丟的框架不在最終輸出裡的那幾次，以 `attempt` 區分）被丟的框架名稱、模型回的原始出處值（`sourceRefs`）、被丟原因與本次的集數 id |
 | `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞與紅線；每條框架帶出處、講者引述的來源與「出處不明」標記 |
 | `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
 | `run-log.jsonl` | YouTube 與 podcast 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |

@@ -107,6 +107,16 @@ export function toDigest(res: DigestResponse, meta: DigestMeta): Digest {
   })
 }
 
+// 紀錄只供事後查原因；寫不進去不該讓已付費的 LLM 回應跟著作廢。
+function writeRecord(path: string, record: unknown): void {
+  try {
+    writeFileSync(path, JSON.stringify(record, null, 2), 'utf8')
+  }
+  catch (err) {
+    console.warn(`[distill] 被丟框架紀錄寫不進 ${path}：${err instanceof Error ? err.message : String(err)}`)
+  }
+}
+
 export async function distillToDigest(stage: string, system: string, user: string, meta: DigestMeta): Promise<Digest> {
   let lastErr: unknown = new Error(`${stage} failed after retries`)
   const record: Array<{ attempt: number, knownEpisodeIds: string[], frames: DroppedFrame[] }> = []
@@ -117,7 +127,7 @@ export async function distillToDigest(stage: string, system: string, user: strin
       // 全部丟光的那次會丟錯重試，所以在 toDigest 之前寫，三次都失敗時也留得下紀錄。
       if (dropped.length > 0 && meta.droppedFramesPath) {
         record.push({ attempt: attempt + 1, knownEpisodeIds: (meta.episodes ?? []).map(e => e.episodeId), frames: dropped })
-        writeFileSync(meta.droppedFramesPath, JSON.stringify(record, null, 2), 'utf8')
+        writeRecord(meta.droppedFramesPath, record)
       }
       return toDigest(res, meta)
     }
