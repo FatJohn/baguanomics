@@ -1,6 +1,6 @@
 import type { DigestResponse } from './digest-response-schema.js'
 import { describe, expect, it } from 'vitest'
-import { toDigest } from './build-digest.js'
+import { droppedFrames, toDigest } from './build-digest.js'
 
 type ResponseFrame = DigestResponse['analystFrames'][number]
 
@@ -110,5 +110,51 @@ describe('toDigest：框架出處', () => {
       frame({ name: 'b', unsourcedClaim: true, sourceRefs: [{ episodeId: 'vidA', startSec: 3, endSec: 4 }] }),
     ]), ytMeta)
     expect(d.analystFrames.map(f => [f.citedSource, f.unsourcedClaim])).toEqual([['美國勞工統計局', false], [null, true]])
+  })
+})
+
+describe('droppedFrames：被丟框架的紀錄', () => {
+  it('列出每條被丟框架的名稱、模型回的原始 sourceRefs 與被丟原因，留下的框架不列', () => {
+    const meta = { ...ytMeta, episodes: episodes.map(e => e.episodeId === 'vidA' ? { ...e, durationSec: 600 } : e) }
+    const dropped = droppedFrames(response([
+      frame({ name: 'keep', sourceRefs: [{ episodeId: 'vidA', startSec: 1, endSec: 2 }] }),
+      frame({ name: 'empty', sourceRefs: [] }),
+      frame({ name: 'bad', sourceRefs: [
+        { episodeId: 'ghost', startSec: 1, endSec: 2 },
+        { episodeId: 'vidA', startSec: 50, endSec: 40 },
+        { episodeId: 'vidA', startSec: 700, endSec: 800 },
+      ] }),
+    ]), meta)
+    expect(dropped.map(d => d.name)).toEqual(['empty', 'bad'])
+    expect(dropped[0]).toEqual({ name: 'empty', sourceRefs: [], reasons: ['sourceRefs 是空的'] })
+    expect(dropped[1]?.sourceRefs).toEqual([
+      { episodeId: 'ghost', startSec: 1, endSec: 2 },
+      { episodeId: 'vidA', startSec: 50, endSec: 40 },
+      { episodeId: 'vidA', startSec: 700, endSec: 800 },
+    ])
+    expect(dropped[1]?.reasons).toEqual([
+      'episodeId「ghost」不在本次集數（vidA、vidB）',
+      'startSec 50 到 endSec 40 起訖顛倒',
+      'startSec 700 超過片長 600 秒',
+    ])
+  })
+
+  it('沒有框架被丟時回空陣列', () => {
+    expect(droppedFrames(response([frame({ sourceRefs: [{ episodeId: 'vidA', startSec: 1, endSec: 2 }] })]), ytMeta)).toEqual([])
+  })
+})
+
+describe('toDigest：guid 含逗號與冒號的 podcast 集數', () => {
+  const guid = 'tag:soundcloud,2010:tracks/2449791912'
+  const podMeta = {
+    sourceSlug: 'pod',
+    sourceKind: 'podcast-rss' as const,
+    rawSourceRef: { url: 'https://soundcloud.com/x/ep' },
+    episodes: [{ episodeId: guid, url: 'https://soundcloud.com/x/ep', durationSec: 2149, publishedAt: null }],
+  }
+
+  it('模型原樣抄回 guid 時保留出處', () => {
+    const d = toDigest(response([frame({ sourceRefs: [{ episodeId: guid, startSec: 120, endSec: 300 }] })]), podMeta)
+    expect(d.analystFrames[0]?.sources).toEqual([{ url: 'https://soundcloud.com/x/ep', startSec: 120, endSec: 300, publishedAt: null }])
   })
 })

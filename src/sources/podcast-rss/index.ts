@@ -7,11 +7,47 @@ export type { PodcastEpisode } from './rss-parser.js'
 
 const FEED_TIMEOUT_MS = 15_000
 
+/** 抓 feed 失敗；訊息已寫明網址與狀態，CLI 直接印、不附 stack。真跑途中也會抓 feed，所以「沒有呼叫 LLM」只由開跑前檢查補上。 */
+export class FeedFetchError extends Error {
+  constructor(readonly url: string, readonly status: string, note = '', options?: ErrorOptions) {
+    super(`抓不到 RSS feed（${status}）${note}：${url}`, options)
+    this.name = 'FeedFetchError'
+  }
+}
+
+// undici 把 DNS、拒絕連線這類底層原因放在 cause.code，外層只寫 fetch failed。
+function networkStatus(err: unknown): string {
+  if (err instanceof DOMException && err.name === 'TimeoutError')
+    return `逾時 ${FEED_TIMEOUT_MS / 1000} 秒`
+  const cause = err instanceof Error ? err.cause : undefined
+  const code = cause instanceof Error && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined
+  return `連線失敗：${code ?? (err instanceof Error ? err.message : String(err))}`
+}
+
 export async function fetchPodcastFeed(url: string, fetchImpl: typeof fetch = fetch): Promise<PodcastFeed> {
-  const res = await fetchImpl(url, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) })
+  let res: Response
+  let body: string
+  try {
+    res = await fetchImpl(url, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) })
+    body = res.ok ? await res.text() : ''
+  }
+  catch (err) {
+    throw new FeedFetchError(url, networkStatus(err), '', { cause: err })
+  }
   if (!res.ok)
-    throw new Error(`RSS feed HTTP ${res.status}：${url}`)
-  return parseRssXml(await res.text())
+    throw new FeedFetchError(url, `HTTP ${res.status}`)
+  return parseRssXml(body)
+}
+
+async function fetchBeforeRun(url: string, fetchFeed: (url: string) => Promise<PodcastFeed>): Promise<PodcastFeed> {
+  try {
+    return await fetchFeed(url)
+  }
+  catch (err) {
+    if (err instanceof FeedFetchError)
+      throw new FeedFetchError(err.url, err.status, '，沒有呼叫 LLM', { cause: err })
+    throw err
+  }
 }
 
 export function selectEpisodes(feed: PodcastFeed, cfg: PodcastSourceConfig): PodcastEpisode[] {
@@ -51,7 +87,7 @@ export async function checkPodcasts(specs: readonly SourceSpec[], fetchFeed: (ur
       continue
     }
     const cfg = PodcastSourceConfigSchema.parse(spec.config)
-    const episodes = selectEpisodes(await fetchFeed(cfg.feedUrl), cfg)
+    const episodes = selectEpisodes(await fetchBeforeRun(cfg.feedUrl, fetchFeed), cfg)
     out.episodes[spec.slug] = episodes
     if (episodes.length === 0) {
       problems.push(`沒有可蒸餾的來源，沒有呼叫 LLM：\n- ${spec.slug}：feed 上沒有帶音檔的集數`)

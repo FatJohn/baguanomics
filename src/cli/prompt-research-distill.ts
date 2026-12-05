@@ -10,7 +10,7 @@ import { parseArgs } from 'node:util'
 import { getLlmUsage, maxUsd, resolveModel, totalCostUsd } from '../llm.js'
 import { mergeDigests } from '../merger.js'
 import { dispatchSource } from '../sources/index.js'
-import { checkPodcasts } from '../sources/podcast-rss/index.js'
+import { checkPodcasts, FeedFetchError } from '../sources/podcast-rss/index.js'
 import { checkCaptions, failedChecks, formatEmptySource, formatFailedChecks, formatMissingCaption, formatMissingCaptions, missingCaptions, pinCheckedVideos, splitEmptySources } from '../sources/yt-transcript/caption-check.js'
 import { loadSpecs, unionForbiddenPhrases } from '../spec/load-specs.js'
 import { enforceLlmRunBudget, estimateTotalCalls } from './lib/llm-run-budget.js'
@@ -241,10 +241,17 @@ export function parseCli(argv: string[]): DistillOpts {
   }
 }
 
+/** 已整理過的錯誤只印訊息，其餘保留 stack。 */
+export function cliErrorMessage(err: unknown): string {
+  if (err instanceof FeedFetchError)
+    return err.message
+  return err instanceof Error ? err.stack ?? err.message : String(err)
+}
+
 // 只在直接執行時跑，測試 import 時不觸發。
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  runDistill(parseCli(process.argv.slice(2))).catch((err: Error) => {
-    console.error(err.stack ?? err.message)
+  runDistill(parseCli(process.argv.slice(2))).catch((err: unknown) => {
+    console.error(cliErrorMessage(err))
     process.exit(1)
   })
 }
