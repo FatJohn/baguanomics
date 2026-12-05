@@ -78,7 +78,7 @@ pnpm gap --specs <suanomics>/docs/prompt-specs/agents --date 2026-12-01 --url '<
 | 參數 | 作用 |
 |---|---|
 | `--date <YYYY-MM-DD>` | 報告日，必填 |
-| `--url <網址>`（可重複） | 當天節目的 YouTube 影片，必填，要有字幕 |
+| `--url <網址>`（可重複） | 當天節目的 YouTube 影片，必填，要有字幕；同一支影片給兩次只比對一次 |
 | `--specs <目錄>` | 規格檔目錄，必填；只讀禁用語，沒有禁用語就拒絕執行 |
 | `--out <目錄>` | 輸出建在哪裡，預設 `out` |
 | `--dry-run`、`--yes` | 同 distill：只印估算不呼叫 LLM；估算超過門檻仍執行 |
