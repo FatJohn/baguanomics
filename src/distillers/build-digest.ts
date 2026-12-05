@@ -3,6 +3,7 @@ import type { DigestResponse } from './digest-response-schema.js'
 import { writeFileSync } from 'node:fs'
 import { ZodError } from 'zod'
 import { callStructured, LlmOutputError } from '../llm.js'
+import { CitedSourceSchema } from '../sources/yt-transcript/schemas.js'
 import { DigestSchema } from '../types.js'
 import { DigestResponseSchema } from './digest-response-schema.js'
 import { hashFrameId, hashRedFlagId, hashVocabId } from './id-utils.js'
@@ -74,13 +75,24 @@ export function droppedFrames(res: DigestResponse, meta: DigestMeta): DroppedFra
     .map(f => ({ name: f.name, sourceRefs: f.sourceRefs, reasons: dropReasons(f.sourceRefs, meta) }))
 }
 
+// 彙整稿的〈Cited Sources〉依 cited_sources lens 的 type 分組，模型曾把「gov類政策文件」這種分組標籤填進引用來源（#56）；
+// 只認「類型代碼本身」或「代碼後接 類／型」，真名裡剛好含 media、corporate 等字（MediaTek、Corporate Finance Institute）不受影響。
+const SOURCE_TYPE_LABEL = new RegExp(`^(?:${CitedSourceSchema.shape.type.options.join('|')})(?:\\s*[類型].*)?$`, 'i')
+
+function citedFields(f: Pick<DigestResponse['analystFrames'][number], 'citedSource' | 'unsourcedClaim'>): { citedSource: string | null, unsourcedClaim: boolean } {
+  const cited = f.unsourcedClaim ? null : (f.citedSource?.trim() || null)
+  if (cited && SOURCE_TYPE_LABEL.test(cited))
+    return { citedSource: null, unsourcedClaim: true }
+  return { citedSource: cited, unsourcedClaim: f.unsourcedClaim }
+}
+
 // 一條框架對不上出處就整份重試會白花前面幾段的費用，所以只丟那一條；全部丟光時 DigestSchema 擋下並觸發重試。
 function framesWithSources(res: DigestResponse, meta: DigestMeta): Digest['analystFrames'] {
   const frames = res.analystFrames.map(({ sourceRefs, ...f }) => ({
     ...f,
     id: hashFrameId(f.name, f.whenToApply),
     sources: frameSources(sourceRefs, meta),
-    citedSource: f.unsourcedClaim ? null : (f.citedSource?.trim() || null),
+    ...citedFields(f),
   }))
   const kept = frames.filter(f => f.sources.length > 0)
   if (kept.length < frames.length) {
