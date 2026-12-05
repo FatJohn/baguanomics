@@ -7,10 +7,33 @@ export type { PodcastEpisode } from './rss-parser.js'
 
 const FEED_TIMEOUT_MS = 15_000
 
+/** 抓 feed 失敗；訊息已寫明網址與狀態，CLI 直接印、不附 stack。 */
+export class FeedFetchError extends Error {
+  constructor(url: string, status: string, options?: ErrorOptions) {
+    super(`抓不到 RSS feed（${status}），沒有呼叫 LLM：${url}`, options)
+    this.name = 'FeedFetchError'
+  }
+}
+
+// undici 把 DNS、拒絕連線這類底層原因放在 cause.code，外層只寫 fetch failed。
+function networkStatus(err: unknown): string {
+  if (err instanceof DOMException && err.name === 'TimeoutError')
+    return `逾時 ${FEED_TIMEOUT_MS / 1000} 秒`
+  const cause = err instanceof Error ? err.cause : undefined
+  const code = cause instanceof Error && 'code' in cause && typeof cause.code === 'string' ? cause.code : undefined
+  return `連線失敗：${code ?? (err instanceof Error ? err.message : String(err))}`
+}
+
 export async function fetchPodcastFeed(url: string, fetchImpl: typeof fetch = fetch): Promise<PodcastFeed> {
-  const res = await fetchImpl(url, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) })
+  let res: Response
+  try {
+    res = await fetchImpl(url, { signal: AbortSignal.timeout(FEED_TIMEOUT_MS) })
+  }
+  catch (err) {
+    throw new FeedFetchError(url, networkStatus(err), { cause: err })
+  }
   if (!res.ok)
-    throw new Error(`RSS feed HTTP ${res.status}：${url}`)
+    throw new FeedFetchError(url, `HTTP ${res.status}`)
   return parseRssXml(await res.text())
 }
 

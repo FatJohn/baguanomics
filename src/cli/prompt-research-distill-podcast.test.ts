@@ -112,11 +112,36 @@ describe('prompt-research-distill：--rss', () => {
     vi.unstubAllEnvs()
   })
 
+  it.each([
+    ['503', () => new Response('', { status: 503 }), 'HTTP 503'],
+    ['連不上', () => {
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND example.com'), { code: 'ENOTFOUND' }) })
+    }, '連線失敗：ENOTFOUND'],
+  ])('feed %s → 真跑與 --dry-run 都丟出寫明網址與狀態的錯誤，不建 run 目錄、不呼叫 dispatch', async (_label, impl, status) => {
+    fetchMock.mockImplementation(async () => impl())
+    const { runDistill, cliErrorMessage } = await import('./prompt-research-distill.js')
+
+    for (const dryRun of [false, true]) {
+      const err = await runDistill(baseOpts(outDir, { rss: FEED, dryRun })).catch((e: unknown) => e)
+      expect(cliErrorMessage(err)).toBe(`抓不到 RSS feed（${status}），沒有呼叫 LLM：${FEED}`)
+    }
+    expect(dispatchSourceMock).not.toHaveBeenCalled()
+    expect(readdirSync(outDir)).toEqual([])
+  })
+
   it('--kind 不符時擋下並寫出 podcast-rss', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
     await expect(runDistill(baseOpts(outDir, { rss: FEED, kind: 'yt-transcript' }))).rejects.toThrow(/--kind yt-transcript.*podcast-rss/)
     expect(dispatchSourceMock).not.toHaveBeenCalled()
+  })
+})
+
+describe('cliErrorMessage', () => {
+  it('非預期的錯誤保留 stack，方便除錯', async () => {
+    const { cliErrorMessage } = await import('./prompt-research-distill.js')
+    const err = new Error('boom')
+    expect(cliErrorMessage(err)).toBe(err.stack)
   })
 })
 

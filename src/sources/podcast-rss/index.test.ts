@@ -2,7 +2,7 @@ import type { SourceSpec } from '../../types.js'
 import type { PodcastEpisode, PodcastFeed } from './rss-parser.js'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
-import { checkPodcasts, fetchPodcastFeed, selectEpisodes } from './index.js'
+import { checkPodcasts, FeedFetchError, fetchPodcastFeed, selectEpisodes } from './index.js'
 
 const xml = readFileSync(new URL('./__fixtures__/sample-feed.xml', import.meta.url), 'utf8')
 
@@ -24,6 +24,29 @@ describe('fetchPodcastFeed', () => {
   it('回應非 2xx 時丟錯並附網址', async () => {
     const fetchImpl = vi.fn(async () => new Response('', { status: 500 })) as unknown as typeof fetch
     await expect(fetchPodcastFeed('https://x/feed.xml', fetchImpl)).rejects.toThrow(/500.*https:\/\/x\/feed\.xml/)
+  })
+
+  it('回應 503 時丟 FeedFetchError，訊息寫出 feed 網址與 HTTP 狀態、沒有呼叫 LLM', async () => {
+    const fetchImpl = vi.fn(async () => new Response('', { status: 503 })) as unknown as typeof fetch
+    const err = await fetchPodcastFeed('https://x/feed.xml', fetchImpl).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(FeedFetchError)
+    expect((err as Error).message).toBe('抓不到 RSS feed（HTTP 503），沒有呼叫 LLM：https://x/feed.xml')
+  })
+
+  it('連不上（DNS 查不到）時丟 FeedFetchError，訊息寫出 feed 網址與底層錯誤碼', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new TypeError('fetch failed', { cause: Object.assign(new Error('getaddrinfo ENOTFOUND x'), { code: 'ENOTFOUND' }) })
+    }) as unknown as typeof fetch
+    const err = await fetchPodcastFeed('https://x/feed.xml', fetchImpl).catch((e: unknown) => e)
+    expect(err).toBeInstanceOf(FeedFetchError)
+    expect((err as Error).message).toBe('抓不到 RSS feed（連線失敗：ENOTFOUND），沒有呼叫 LLM：https://x/feed.xml')
+  })
+
+  it('逾時時丟 FeedFetchError，訊息寫出逾時秒數', async () => {
+    const fetchImpl = vi.fn(async () => {
+      throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+    }) as unknown as typeof fetch
+    await expect(fetchPodcastFeed('https://x/feed.xml', fetchImpl)).rejects.toThrow('抓不到 RSS feed（逾時 15 秒），沒有呼叫 LLM：https://x/feed.xml')
   })
 })
 
