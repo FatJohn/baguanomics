@@ -18,8 +18,24 @@ export interface DigestMeta {
 }
 
 type SourceRef = DigestResponse['analystFrames'][number]['sourceRefs'][number]
+type Episode = NonNullable<DigestMeta['episodes']>[number]
+
+function findEpisode(episodes: readonly Episode[], r: SourceRef): Episode | undefined {
+  return episodes.find(e => e.episodeId === r.episodeId) ?? episodes.find(e => r.episodeId.includes(e.episodeId))
+}
 
 // 模型給的 episodeId 不在本次集數、起訖不合理或超過已知片長就丟掉；模型偶爾把 episodeId 寫成網址，含已知 id 就認。
+function refProblem(r: SourceRef, episodes: readonly Episode[]): string | null {
+  const ep = findEpisode(episodes, r)
+  if (!ep)
+    return `episodeId「${r.episodeId}」不在本次集數（${episodes.map(e => e.episodeId).join('、')}）`
+  if (r.startSec < 0 || r.endSec < r.startSec)
+    return `startSec ${r.startSec} 到 endSec ${r.endSec} 起訖顛倒`
+  if (ep.durationSec !== 0 && r.startSec > ep.durationSec)
+    return `startSec ${r.startSec} 超過片長 ${ep.durationSec} 秒`
+  return null
+}
+
 function frameSources(refs: readonly SourceRef[], meta: DigestMeta): FrameSource[] {
   const episodes = meta.episodes
   if (!episodes) {
@@ -27,9 +43,8 @@ function frameSources(refs: readonly SourceRef[], meta: DigestMeta): FrameSource
     return location ? [{ url: location }] : []
   }
   return refs.flatMap((r) => {
-    const ep = episodes.find(e => e.episodeId === r.episodeId) ?? episodes.find(e => r.episodeId.includes(e.episodeId))
-    const inRange = r.startSec >= 0 && r.endSec >= r.startSec && (ep?.durationSec === 0 || r.startSec <= (ep?.durationSec ?? 0))
-    return ep && inRange ? [{ url: ep.url, startSec: r.startSec, endSec: r.endSec, publishedAt: ep.publishedAt }] : []
+    const ep = findEpisode(episodes, r)
+    return ep && refProblem(r, episodes) === null ? [{ url: ep.url, startSec: r.startSec, endSec: r.endSec, publishedAt: ep.publishedAt }] : []
   })
 }
 
