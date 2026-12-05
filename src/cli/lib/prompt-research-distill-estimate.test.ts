@@ -7,12 +7,14 @@ import { join } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIXTURE_FORBIDDEN_PHRASES } from '../../__fixtures__/forbidden-phrases.js'
 import { DISTILL_MAX_ATTEMPTS } from '../../distillers/build-digest.js'
+import { COMPARE_CONCURRENCY, COMPARE_MAX_ATTEMPTS } from '../../gap/compare.js'
+import { REPORT_ASPECTS_MAX_ATTEMPTS } from '../../gap/report-aspects.js'
 import { LLM_SDK_MAX_RETRIES, LlmOutputError, transcribeCostUsd } from '../../llm.js'
 import { CONSOLIDATOR_MAX_ATTEMPTS } from '../../sources/yt-transcript/consolidator.js'
 import { LENS_MAX_ATTEMPTS } from '../../sources/yt-transcript/lens-extractors.js'
 import { SEGMENTER_MAX_ATTEMPTS } from '../../sources/yt-transcript/segmenter.js'
 import { estimateTotalCalls } from './llm-run-budget.js'
-import { estimatePromptResearchDistill, estimateTranscribeUsd } from './prompt-research-distill-estimate.js'
+import { estimateGapDiff, estimatePromptResearchDistill, estimateTranscribeUsd } from './prompt-research-distill-estimate.js'
 
 function ytSpec(count: number, slug = 'yt'): SourceSpec {
   return { kind: 'yt-transcript', slug, displayName: slug, pipeline: 'deep', config: { playlistUrl: 'https://x/streams', count } }
@@ -272,5 +274,18 @@ describe('estimatePromptResearchDistill：mock callStructured，真跑 dispatchS
     finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('estimateGapDiff：報告拆面向一次加每支影片比對一次', () => {
+  it('3 支影片 → 1 × REPORT_ASPECTS_MAX_ATTEMPTS + 3 × COMPARE_MAX_ATTEMPTS，尖峰取影片數與並行上限的小者', () => {
+    const e = estimateGapDiff(3)
+    expect(e.script).toBe('gap')
+    expect(estimateTotalCalls(e)).toBe(REPORT_ASPECTS_MAX_ATTEMPTS + 3 * COMPARE_MAX_ATTEMPTS)
+    expect(e.terms.map(t => t.units)).toEqual([1, 3])
+    expect(httpWorstCase(e)).toBe((REPORT_ASPECTS_MAX_ATTEMPTS + 3 * COMPARE_MAX_ATTEMPTS) * (LLM_SDK_MAX_RETRIES + 1))
+    expect(e.peak).toBe(Math.min(3, COMPARE_CONCURRENCY))
+    expect(estimateGapDiff(1).peak).toBe(1)
+    expect(estimateGapDiff(COMPARE_CONCURRENCY + 2).peak).toBe(COMPARE_CONCURRENCY)
   })
 })

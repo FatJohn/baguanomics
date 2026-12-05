@@ -3,6 +3,8 @@ import type { SourceSpec } from '../../types.js'
 import type { LlmRunEstimate, LlmRunTerm } from './llm-run-budget.js'
 import { TRANSCRIBE_CHUNK_LIMITS } from '../../audio/transcribe-mp3.js'
 import { DISTILL_MAX_ATTEMPTS } from '../../distillers/build-digest.js'
+import { COMPARE_CONCURRENCY, COMPARE_MAX_ATTEMPTS } from '../../gap/compare.js'
+import { REPORT_ASPECTS_MAX_ATTEMPTS } from '../../gap/report-aspects.js'
 import { LLM_SDK_MAX_RETRIES, transcribeCostUsd } from '../../llm.js'
 import { EPISODE_CONCURRENCY } from '../../pipeline/deep-pipeline.js'
 import { CONSOLIDATOR_MAX_ATTEMPTS } from '../../sources/yt-transcript/consolidator.js'
@@ -103,6 +105,23 @@ export function estimatePromptResearchDistill(specs: readonly SourceSpec[], podc
       '直播頁來源的 count 是設定上界，頁面集數不足時實際更少。',
       '不含抓字幕、watch 頁、skill markdown、RSS feed 與下載音檔這些非 LLM 網路請求。',
       '語音轉文字的段數依 feed 的片長與檔案大小估，實際由下載後的音檔決定。',
+    ],
+  }
+}
+
+/** pnpm gap：報告拆面向每個 run 一次，比對每支影片一次；影片之間以 COMPARE_CONCURRENCY 並行。 */
+export function estimateGapDiff(videoCount: number): LlmRunEstimate {
+  return {
+    script: 'gap',
+    terms: [
+      term('report-aspects（每個 run 一次）', 1, REPORT_ASPECTS_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'report-aspects.ts REPORT_ASPECTS_MAX_ATTEMPTS'),
+      term(`compare（${videoCount} 支影片，每支一次）`, videoCount, COMPARE_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'compare.ts COMPARE_MAX_ATTEMPTS'),
+    ],
+    peak: Math.max(1, Math.min(videoCount, COMPARE_CONCURRENCY)),
+    peakBasis: `compare.ts COMPARE_CONCURRENCY=${COMPARE_CONCURRENCY}；report-aspects 在比對之前序列跑`,
+    caveats: [
+      'callsPerUnit 假設每個 stage 都重試到上限；實際呼叫只會更少。',
+      '不含讀報告頁、抓字幕與 watch 頁這些非 LLM 網路請求。',
     ],
   }
 }

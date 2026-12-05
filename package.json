@@ -17,7 +17,8 @@
     "knip": "knip",
     "distill": "tsx --env-file-if-exists=.env src/cli/prompt-research-distill.ts",
     "compile": "tsx --env-file-if-exists=.env src/cli/prompt-research-compile.ts",
-    "metrics": "tsx src/cli/prompt-research-metrics.ts"
+    "metrics": "tsx src/cli/prompt-research-metrics.ts",
+    "gap": "tsx --env-file-if-exists=.env src/cli/gap-diff.ts"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^4.0.98",

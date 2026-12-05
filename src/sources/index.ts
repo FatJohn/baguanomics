@@ -68,7 +68,7 @@ async function toTranscriptInput(v: VideoRef): Promise<TranscriptInput> {
 }
 
 // 指定影片時沒有直播頁的 metadata：片長取最後一段字幕的時間，標題與發布時間讀 watch 頁。
-async function videoInputFromUrl(url: string): Promise<TranscriptInput> {
+export async function videoInputFromUrl(url: string): Promise<TranscriptInput> {
   const videoId = extractVideoId(url)
   if (!videoId)
     throw new Error(`不是可辨識的 YouTube 影片網址：${url}`)
