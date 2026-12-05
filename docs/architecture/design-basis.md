@@ -110,6 +110,7 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 | consolidator | 每條 Frame 寫「數字來源」（引述對象、「出處不明」或「無」）；不寫秒數，四位數秒數會被合規掃描當成股號 |
 | distill | 彙整稿後附上出處索引，先列各集的招式、再列各集的事件；模型從索引挑出每條 frame 依據的招式，沒有對應招式的改挑依據的事件，多集合併的每一集都列；程式只認本次的集數並換成影片網址。列事件是因為招式 lens 單集最多 8 條，彙整稿卻要寫 10–15 條框架，多出來的框架在只有招式的索引裡挑不到出處 |
 | 對不上的出處 | 不屬於本次集數、起訖顛倒或起點超過已知片長的出處丟掉；一條框架一個出處都不剩就丟掉那條，stderr 記條數，run 目錄的 `<slug>-dropped-frames.json` 記每條的原始出處值與原因；全部丟光才整份 digest 重試 |
+| 引用來源是分組類型 | `citedSource` 是 `cited_sources` lens 的來源類型代碼（gov、academic、media、corporate、market_data、other），或代碼後接中文（例如「gov類政策文件」）時，程式清掉引用來源、改標出處不明。彙整稿的〈Cited Sources〉依這些類型分組，模型曾把分組標籤當成來源名稱；類型代碼取自本 repo 的 lens schema，真名裡剛好含這些字（MediaTek、Corporate Finance Institute）照留 |
 | compile | 候選每條框架列「出處：」（影片網址帶 `t` 參數）與「數字來源：」；出處不明的條數記在 `summary.json` 的 `unsourcedFrames` |
 
 `unsourcedClaim` 是框架含具體數字或「歷史經驗」類說法、而素材沒講來源；判斷由模型做，不上網查證數字。沒有 `sources` 的 merged draft 讀不進 compile，這個欄位加上之前的 run 目錄要重跑 distill 才能編譯。
