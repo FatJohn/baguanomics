@@ -22,7 +22,7 @@ export function buildTranscriptToDigestPrompt(vars: DeepPipelinePromptVars, epis
    - description 從「邏輯敘事」段落節錄（≤ 200 字）
    - whenToApply 從「適用情境」節錄
    - questions：從 frame 的內容改寫成 3-5 條具體可執行 questions（針對單則新聞事件）
-   - sourceRefs：從 user 訊息末尾的「招式出處索引」挑出這條 frame 依據的招式，逐筆抄 { episodeId, startSec, endSec }；多集合併的 frame 每一集都要列
+   - sourceRefs：從 user 訊息末尾的「招式出處索引」挑出這條 frame 依據的招式，逐筆抄 { episodeId, startSec, endSec }；多集合併的 frame 每一集都要列；索引裡沒有對應招式的 frame，改挑它依據的事件，不要留空
    - citedSource：「**數字來源：**」寫的引述對象；寫「出處不明」或「無」時填 null
    - unsourcedClaim：「**數字來源：**」寫「出處不明」時填 true，否則 false
 2. vocabulary：從 digest 全文抽出中性分析詞 vs KOL 口語對照、最多 10 組
@@ -37,11 +37,16 @@ export function extractVideoIdsFromEpisodes(episodes: readonly EpisodeL3[]): str
 }
 
 // sourceRefs 的唯一來源：模型只能從這份索引抄 episodeId 與秒數，不從彙整稿推測。
+// 招式 lens 單集最多 8 條，彙整稿卻要寫 10–15 條框架，多出來的取材自其他 lens；
+// 實跑時這些框架在只有招式的索引裡挑不到對應，sourceRefs 全空而整條被丟，所以也列出帶秒數的事件。
 export function buildFrameSourceIndex(episodes: readonly EpisodeL3[]): string {
-  const lines = episodes.flatMap(ep => ep.analystFrames.map(f =>
+  const frameLines = episodes.flatMap(ep => ep.analystFrames.map(f =>
     `- episodeId: ${ep.episodeId} | startSec: ${f.segmentRef.startSec} | endSec: ${f.segmentRef.endSec} | 招式：${f.framePattern} | 引述：${f.citedSource ?? '無'}`,
   ))
-  return `## 招式出處索引\n${lines.join('\n')}`
+  const eventLines = episodes.flatMap(ep => ep.events.map(e =>
+    `- episodeId: ${ep.episodeId} | startSec: ${e.segmentRef.startSec} | endSec: ${e.segmentRef.endSec} | 事件：${e.title}`,
+  ))
+  return `## 招式出處索引\n${[...frameLines, ...eventLines].join('\n')}`
 }
 
 export interface TranscriptToDigestParams {
