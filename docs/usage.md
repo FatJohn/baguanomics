@@ -9,8 +9,8 @@
 
 - Node 26 與 pnpm（版本見 `package.json` 的 `packageManager`）。
 - 本機有 suanomics 的 clone，下面以 `<suanomics>` 代表它的路徑；要用的是它的 `docs/prompt-specs/agents` 目錄。
-- 一把 LLM 的 API key。`.env.example` 列出各家 provider 的變數名稱，只要填你要用的那一家。
-- 素材四選一：有字幕的 YouTube 影片網址、YouTube 頻道的直播頁網址、GitHub 上的 skill markdown、本機文字檔。
+- 一把 LLM 的 API key。`.env.example` 列出各家 provider 的變數名稱，只要填你要用的那一家；用 `--rss` 時另外要 Google 付費層的 key（`GOOGLE_GENERATIVE_AI_API_KEY`），語音轉文字固定用 Google。
+- 素材五選一：有字幕的 YouTube 影片網址、YouTube 頻道的直播頁網址、音檔是 MP3 的 podcast RSS feed、GitHub 上的 skill markdown、本機文字檔。
 
 ## 步驟
 
@@ -82,15 +82,18 @@
 |---|---|
 | 多支 YouTube 影片 | 重複給 `--url '<網址>'` |
 | 頻道直播頁的前幾集 | `--playlist '<直播頁網址>' --count <集數>` |
+| podcast 依發布時間由新到舊的前幾集 | `--rss '<feed 網址>' --count <集數>` |
 | GitHub 上的 skill markdown | `--skill <owner>/<repo>:<檔案路徑>` |
 | 本機文字檔 | `--file <路徑>` |
+
+用 `--rss` 時第 3 步不檢查字幕，改成抓 feed 選集；輸出多一個 `transcribe` 欄位，列集數、分鐘數與語音轉文字的 USD 估算。
 
 ## 其他參數
 
 | 參數 | 作用 |
 |---|---|
 | `--out <目錄>` | run 目錄建在哪裡，預設 `out` |
-| `--kind <類型>` | 確認來源類型是 `yt-transcript`、`skill-markdown` 或 `custom-text` 其中指定的那一類，不符時真跑在開跑前停下 |
+| `--kind <類型>` | 確認來源類型是 `yt-transcript`、`podcast-rss`、`skill-markdown` 或 `custom-text` 其中指定的那一類，不符時真跑在開跑前停下 |
 | `--yes` | 估算超過 500 次呼叫或尖峰並行超過 10 時仍然執行 |
 | `--skip-no-captions` | 跳過開跑前確定沒有字幕的影片，只跑其餘影片；真跑時跳過的影片印在 stderr，dry-run 列在 `skipped` |
 
@@ -103,11 +106,14 @@
 | 有影片沒有字幕 | 開跑前列出全部沒字幕的影片，以 1 結束，沒有呼叫 LLM | 換掉這些影片，或加 `--skip-no-captions` 跳過 |
 | 檢查字幕時請求失敗 | 開跑前列出請求失敗的影片，以 1 結束，沒有呼叫 LLM；`--skip-no-captions` 不跳過這些影片 | 多半是被 YouTube 限流或網路中斷，稍後再試 |
 | 直播頁選集後一集都沒有 | 開跑前丟錯「沒有可蒸餾的來源」並列出來源 slug 與原因，以 1 結束，沒有呼叫 LLM | 檢查直播頁網址，或確認頁面上有直播影片 |
+| feed 上沒有帶音檔的集數 | 開跑前丟錯「沒有可蒸餾的來源」並列出來源 slug，以 1 結束，沒有呼叫 LLM | 檢查 feed 網址 |
+| 語音轉文字估算超過 `BAGUANOMICS_MAX_USD` | 開跑前寫出估算金額、集數、分鐘數與上限，以 1 結束，沒有呼叫 LLM；`--dry-run` 在 stderr 提醒真跑會停下 | 調低 `--count` |
+| 選到的集數有不是 MP3 的 | 開跑前列出這些集數的音檔網址與格式，以 1 結束，沒有呼叫 LLM | 調整 `--count` 避開這些集數，或換 feed |
 | 加了 `--skip-no-captions` 但全部影片都抓不到字幕 | 丟錯「沒有剩下可跑的來源」，以 1 結束，沒有呼叫 LLM | 換有字幕的影片 |
 | `BAGUANOMICS_MODEL` 指定了沒有單價的 model | 丟錯並列出可用的 model 與它的 provider | 改用列出的 model，並在 `.env` 填那一家的 API key |
 | 規格檔格式不符 | 丟錯並指出哪個檔缺哪個段落 | 在 suanomics 重產規格檔 |
-| distill 沒給 `--url`、`--playlist`、`--skill`、`--file` 任何一個，或值只有空白 | 印出用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 補上一個來源參數 |
-| distill 同時給了 `--url`、`--playlist`、`--skill`、`--file` 其中兩個以上 | 印出收到的來源參數與用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 只留一個來源參數，其餘分開跑 |
+| distill 沒給 `--url`、`--playlist`、`--rss`、`--skill`、`--file` 任何一個，或值只有空白 | 印出用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 補上一個來源參數 |
+| distill 同時給了 `--url`、`--playlist`、`--rss`、`--skill`、`--file` 其中兩個以上 | 印出收到的來源參數與用法後以 2 結束，沒有呼叫 LLM（含 `--dry-run`） | 只留一個來源參數，其餘分開跑 |
 | `--kind` 跟來源的類型不符，濾掉了全部來源 | 開跑前丟錯並寫出來源類型與 `--kind` 的值，以 1 結束，沒有建 run 目錄、沒有呼叫 LLM；`--dry-run` 在 stderr 提醒真跑會停下 | 拿掉 `--kind` 或改成來源的類型 |
 | compile 缺 `--run` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |
 | metrics 缺 `--run` 或 `--items` | 印出用法後以 2 結束 | 補上參數 |

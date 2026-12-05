@@ -1,8 +1,7 @@
 /**
  * Source-aware prompt template variables for the shared deep pipeline.
  *
- * segmenter / lens / consolidator prompts 的 source-specific 字眼參數化；
- * v0 另有 podcast-rss 版本，搬到 baguanomics 時因語音轉文字只有 Gemini 版而拿掉。
+ * segmenter / lens / consolidator prompts 的 source-specific 字眼參數化。
  */
 export interface DeepPipelinePromptVars {
   /** 用於 segmenter / consolidator 開頭定位、例：「財經 ___ 的段落分類員」 */
@@ -23,4 +22,11 @@ export const YT_PROMPT_VARS: SourcePromptVars = {
   sourceKindLabel: 'YouTube',
   episodeWord: '直播',
   digestTitlePrefix: 'YT Analyst Digest',
+}
+
+export const PODCAST_PROMPT_VARS: SourcePromptVars = {
+  // 與 YT_PROMPT_VARS 同紀律：sourceKindLabel 只放平台名，產出「財經 Podcast 節目」「這集節目」。
+  sourceKindLabel: 'Podcast',
+  episodeWord: '節目',
+  digestTitlePrefix: 'Podcast Analyst Digest',
 }

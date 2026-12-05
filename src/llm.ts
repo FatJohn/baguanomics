@@ -3,11 +3,12 @@ import process from 'node:process'
 import { anthropic } from '@ai-sdk/anthropic'
 import { google } from '@ai-sdk/google'
 import { openai } from '@ai-sdk/openai'
-import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output } from 'ai'
+import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output, transcribe } from 'ai'
 
 /**
- * 本工具唯一的 LLM 呼叫入口：AI SDK 的 generateText 加 Output.object。
- * 每次呼叫都記進 process 內的帳本並對照花費上限；超過上限就在打 API 之前擋下。
+ * 本工具僅有的兩個 LLM 呼叫入口：callStructured（AI SDK 的 generateText 加 Output.object）與
+ * callTranscribe（AI SDK 的 transcribe）。每次呼叫都記進 process 內的同一本帳並對照花費上限；
+ * 超過上限就在打 API 之前擋下。
  */
 
 const DEFAULT_MODEL = 'claude-haiku-5-5'
@@ -81,7 +82,7 @@ export function resolveModel(env: Record<string, string | undefined> = process.e
   return model
 }
 
-function maxUsd(env: Record<string, string | undefined> = process.env): number {
+export function maxUsd(env: Record<string, string | undefined> = process.env): number {
   const raw = env.BAGUANOMICS_MAX_USD
   if (raw === undefined || raw === '')
     return DEFAULT_MAX_USD
@@ -183,4 +184,53 @@ export async function callStructured<T>(p: CallStructuredParams<T>): Promise<T> 
     }
     throw err
   }
+}
+
+/** 語音轉文字固定用這個 model，不跟 BAGUANOMICS_MODEL 切換；要 GOOGLE_GENERATIVE_AI_API_KEY。 */
+export const TRANSCRIBE_MODEL = 'gemini-3.5-transcribe'
+// https://aistudio.google.com/docs/pricing（2026-12-03 查）：付費層按 token 計，官方換算輸入 $0.003／分鐘、
+// 輸出 $0.002／分鐘，合計約 $0.005／分鐘。帳本按音檔分鐘數記，dry-run 才能在下載前用 feed 的片長估算。
+const TRANSCRIBE_USD_PER_MINUTE = 0.005
+
+export function transcribeCostUsd(durationSec: number): number {
+  return durationSec / 60 * TRANSCRIBE_USD_PER_MINUTE
+}
+
+export interface CallTranscribeParams {
+  stage: string
+  audio: Uint8Array
+  /** 這段音檔的長度，記帳與花費上限都按它算。 */
+  durationSec: number
+}
+
+export interface TranscribedWord {
+  text: string
+  startSecond: number
+  endSecond: number
+}
+
+function usageTokens(meta: unknown): { inputTokens: number, outputTokens: number } {
+  const usage = (meta as { google?: { usage?: { total_input_tokens?: unknown, total_output_tokens?: unknown } } } | undefined)?.google?.usage
+  const num = (v: unknown): number => (typeof v === 'number' ? v : 0)
+  return { inputTokens: num(usage?.total_input_tokens), outputTokens: num(usage?.total_output_tokens) }
+}
+
+export async function callTranscribe(p: CallTranscribeParams): Promise<{ text: string, words: TranscribedWord[] }> {
+  const cap = maxUsd()
+  const spent = totalCostUsd()
+  const cost = transcribeCostUsd(p.durationSec)
+  // 轉寫花費打 API 前就知道，所以連這次一起算，不像 callStructured 只看已花的。
+  if (spent + cost > cap)
+    throw new Error(`已花 US$${spent.toFixed(4)}，加上這段轉寫 US$${cost.toFixed(4)} 會超過 BAGUANOMICS_MAX_USD 上限 US$${cap}，停止呼叫（stage ${p.stage}）`)
+
+  const result = await transcribe({
+    model: google.transcription(TRANSCRIBE_MODEL),
+    audio: p.audio,
+    // @ai-sdk/google 不讀頂層的 timestampGranularities，只認自己的 wordTimestamp。
+    providerOptions: { google: { wordTimestamp: true } },
+    maxRetries: LLM_SDK_MAX_RETRIES,
+  })
+  ledger.push({ stage: p.stage, model: TRANSCRIBE_MODEL, ...usageTokens(result.providerMetadata), costUsd: cost })
+  const words = result.segments.map(s => ({ text: s.text, startSecond: s.startSecond, endSecond: s.endSecond }))
+  return { text: result.text, words }
 }
