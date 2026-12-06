@@ -1,3 +1,7 @@
+overrides:
+  # micromark-extension-math@3.1.0 宣告 katex ^0.16.0，GHSA-238p-pmpm-9mq7 修在 0.18.2
+  katex: ^0.18.2
+
 allowBuilds:
   esbuild: true
   unrs-resolver: true
