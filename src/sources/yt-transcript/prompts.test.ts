@@ -7,6 +7,7 @@ import {
   buildConsolidatorSystemPrompt,
   buildLensExtractorSystemPrompt,
   buildSegmenterSystemPrompt,
+  buildTrajectorySystemPrompt,
 } from './prompts.js'
 
 describe('buildSegmenterSystemPrompt', () => {
@@ -19,6 +20,27 @@ describe('buildSegmenterSystemPrompt', () => {
 
   it('shouldReferenceSegmenterOutputSchema', () => {
     expect(buildSegmenterSystemPrompt(TEST_YT_VARS)).toContain('SegmenterOutputSchema')
+  })
+})
+
+describe('buildTrajectorySystemPrompt', () => {
+  const p = buildTrajectorySystemPrompt(TEST_YT_VARS)
+
+  it('asks for steps in the original order and to skip passages without a clear turn', () => {
+    expect(p).toContain('按講者原本的順序')
+    expect(p).toContain('沒有清楚轉折就不抽')
+  })
+
+  it('sets no minimum count or length', () => {
+    expect(p).not.toMatch(/至少\s*[\d,]+\s*(條|字)/)
+    expect(p).not.toMatch(/最多\s*\d+\s*條/)
+    expect(p).toContain('回空陣列')
+  })
+
+  it('lists every forbidden phrase and exempts the quote', () => {
+    for (const phrase of FIXTURE_FORBIDDEN_PHRASES)
+      expect(p).toContain(`「${phrase}」`)
+    expect(p).toContain('quote 是講者原話，不受禁用詞限制')
   })
 })
 
@@ -152,6 +174,7 @@ interface Baseline {
   lens_impacts: string
   lens_analyst_frames: string
   consolidator: string
+  trajectory: string
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -177,6 +200,10 @@ describe('yT prompt-vars byte-for-byte snapshot', () => {
     ['analyst_frames', 'lens_analyst_frames'],
   ] as const)('lens %s prompt with TEST_YT_VARS matches baseline', (lens, key) => {
     expect(buildLensExtractorSystemPrompt(lens, TEST_YT_VARS)).toBe(baseline[key])
+  })
+
+  it('trajectory prompt with TEST_YT_VARS matches baseline exactly', () => {
+    expect(buildTrajectorySystemPrompt(TEST_YT_VARS)).toBe(baseline.trajectory)
   })
 
   it('consolidator prompt with TEST_YT_VARS matches baseline exactly', () => {

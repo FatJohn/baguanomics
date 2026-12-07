@@ -75,3 +75,10 @@ export const LENS_RESPONSE_SCHEMAS: Record<LensName, z.ZodType> = {
 }
 
 export const ConsolidatorResponse = z.object({ markdown: z.string() })
+
+export const TrajectoryResponse = z.object({
+  trajectories: z.array(z.object({
+    topic: z.string(),
+    steps: z.array(z.object({ quote: z.string(), sec: z.number().int(), move: z.string(), why: z.string().nullable() })),
+  })),
+})

@@ -99,6 +99,25 @@ const RedFlagItemSchema = z.object({
   rule: z.string().min(1),
 })
 
+// 思路軌跡：講者談一個題目時實際走過的步驟，按原順序。quote 是逐字稿原話，sec 是它所在的秒數；
+// why 是從上一步跳到這一步的理由，第一步沒有上一步所以是 null。
+const TrajectoryStepSchema = z.object({
+  quote: z.string().min(1),
+  sec: z.number().int().nonnegative(),
+  move: z.string().min(1),
+  why: z.string().min(1).nullable(),
+})
+
+export const TrajectorySchema = z.object({
+  id: z.string().min(1),
+  episodeId: z.string().min(1),
+  url: z.string().min(1),
+  publishedAt: z.string().datetime().nullable(),
+  topic: z.string().min(1),
+  steps: z.array(TrajectoryStepSchema).min(2),
+})
+export type Trajectory = z.infer<typeof TrajectorySchema>
+
 const ComplianceSchema = z.object({
   redFlags: z.array(RedFlagItemSchema).default([]),
   suggestedDisclaimer: z.string().nullish().transform(v => v ?? undefined),

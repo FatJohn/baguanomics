@@ -5,7 +5,7 @@ import { dirname, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { FIXTURE_FORBIDDEN_PHRASES } from '../src/__fixtures__/forbidden-phrases.js'
 import { YT_PROMPT_VARS } from '../src/pipeline/prompt-vars.js'
-import { buildConsolidatorSystemPrompt, buildLensExtractorSystemPrompt, buildSegmenterSystemPrompt } from '../src/sources/yt-transcript/prompts.js'
+import { buildConsolidatorSystemPrompt, buildLensExtractorSystemPrompt, buildSegmenterSystemPrompt, buildTrajectorySystemPrompt } from '../src/sources/yt-transcript/prompts.js'
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const vars = { ...YT_PROMPT_VARS, forbiddenPhrases: FIXTURE_FORBIDDEN_PHRASES }
@@ -14,6 +14,7 @@ const lenses = ['events', 'cited_sources', 'entities', 'reasoning_chains', 'impa
 for (const lens of lenses)
   out[`lens_${lens}`] = buildLensExtractorSystemPrompt(lens, vars)
 out.consolidator = buildConsolidatorSystemPrompt(vars, 4)
+out.trajectory = buildTrajectorySystemPrompt(vars)
 writeFileSync(
   resolve(__dirname, '../src/pipeline/__fixtures__/yt-prompts-baseline.json'),
   `${JSON.stringify(out, null, 2)}\n`,
