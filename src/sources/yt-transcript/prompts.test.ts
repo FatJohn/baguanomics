@@ -19,6 +19,12 @@ describe('buildTrajectorySystemPrompt', () => {
     expect(p).toContain('回空陣列')
   })
 
+  it('keeps following a topic past an analogy or interim conclusion until the speaker moves on', () => {
+    expect(p).toContain('不在比方或第一個小結收尾')
+    expect(p).toContain('質疑自己剛下的結論')
+    expect(p).toContain('整集從頭到尾都要讀')
+  })
+
   it('lists every forbidden phrase and exempts the quote', () => {
     for (const phrase of FIXTURE_FORBIDDEN_PHRASES)
       expect(p).toContain(`「${phrase}」`)
