@@ -18,6 +18,8 @@ export interface RunCompileResult {
   outDir: string
   candidates: CompiledCandidate[]
   writtenPaths: string[]
+  /** 給人看的說明，CLI 印到 stderr、也寫進 summary.json。 */
+  notes: string[]
 }
 
 async function writeItems(outDir: string, items: readonly CandidateItem[]): Promise<string[]> {
@@ -56,11 +58,15 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
   }
   const items = buildItems(specs, draft)
   writtenPaths.push(...await writeItems(outDir, items))
+  const notes = candidates.every(c => c.diff === '') && draft.methods.length + draft.trajectories.length > 0
+    ? ['方法與軌跡只列在項目總表，不進候選 prompt；這次的 draft 沒有框架、用詞與紅線可排進候選，候選與現行 prompt 相同。']
+    : []
   const summaryPath = join(outDir, 'summary.json')
   const summary = {
     draft: draftPath,
     specsDir: resolve(p.specsDir),
     sources: draft.sources.map(s => s.slug),
+    notes,
     skippedAgents: specs.filter(s => s.frameStyle === 'none' || s.prompts.length === 0).map(s => s.agent),
     candidates: candidates.map(c => ({
       agent: c.agent,
@@ -76,5 +82,5 @@ export async function runCompile(p: RunCompileParams): Promise<RunCompileResult>
   }
   await writeFile(summaryPath, `${JSON.stringify(summary, null, 2)}\n`, 'utf8')
   writtenPaths.push(summaryPath)
-  return { outDir, candidates, writtenPaths }
+  return { outDir, candidates, writtenPaths, notes }
 }

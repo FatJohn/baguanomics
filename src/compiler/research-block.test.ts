@@ -139,3 +139,23 @@ describe('buildResearchBlock：框架出處', () => {
     expect(block.unsourcedFrames).toBe(0)
   })
 })
+
+describe('buildResearchBlock：沒有素材可排', () => {
+  const none = { ...structuredClone(baseDraft), frames: [], vocabulary: [], redFlags: [] }
+
+  it('draft 沒有框架、用詞、紅線時標為 empty，規格檔有贅詞清單也一樣', () => {
+    expect(buildResearchBlock(none, spec()).empty).toBe(true)
+    expect(buildResearchBlock(none, spec({ garnishTerms: ['韌性', '動能'] })).empty).toBe(true)
+    expect(buildResearchBlock(none, spec({ frameStyle: 'synthesizer', garnishTerms: ['韌性'] })).empty).toBe(true)
+  })
+
+  it('有任何一類素材留下時不是 empty', () => {
+    expect(buildResearchBlock(baseDraft, spec({ garnishTerms: ['韌性'] })).empty).toBe(false)
+    expect(buildResearchBlock({ ...none, redFlags: baseDraft.redFlags }, spec({ frameStyle: 'synthesizer' })).empty).toBe(false)
+    expect(buildResearchBlock({ ...none, vocabulary: baseDraft.vocabulary }, spec()).empty).toBe(false)
+  })
+
+  it('紅線只給 synthesizer 樣式：其他樣式只有紅線時仍是 empty', () => {
+    expect(buildResearchBlock({ ...none, redFlags: baseDraft.redFlags }, spec()).empty).toBe(true)
+  })
+})

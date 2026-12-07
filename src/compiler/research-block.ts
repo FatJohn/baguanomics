@@ -18,6 +18,8 @@ export interface ResearchBlock {
   droppedTerms: number
   /** 留下的框架中標為出處不明的條數。 */
   unsourcedFrames: number
+  /** 沒有任何蒸餾出來的用詞、紅線、框架可排：候選就是現行 prompt，不接空段。 */
+  empty: boolean
 }
 
 export function violates(text: string, forbidden: readonly string[]): boolean {
@@ -54,7 +56,7 @@ export function keptTerms(terms: readonly string[], spec: PromptSpec): string[] 
   return terms.filter(t => !garnish.has(t) && !violates(t, spec.forbiddenPhrases))
 }
 
-function vocabularyLines(draft: MergedDraft, spec: PromptSpec): { lines: string[], dropped: number } {
+function vocabularyLines(draft: MergedDraft, spec: PromptSpec): { lines: string[], dropped: number, kept: number } {
   const garnish = new Set(spec.garnishTerms)
   const terms = draft.vocabulary.map(v => v.entry.preferred).filter(p => !garnish.has(p))
   const kept = keptTerms(terms, spec)
@@ -63,7 +65,7 @@ function vocabularyLines(draft: MergedDraft, spec: PromptSpec): { lines: string[
     lines.push(`- 嚴禁固定贅尾：不要把抽象評價詞（${spec.garnishTerms.join(' / ')}）當每條 mechanism 的固定收尾、或反覆堆砌不帶新資訊。每句都要有具體實體 / 數字 / 機制。`)
   if (kept.length > 0)
     lines.push(`- 下列精準術語在真正貼切時可用（不強迫、不灌水）：${kept.join('、')}。`)
-  return { lines, dropped: terms.length - kept.length }
+  return { lines, dropped: terms.length - kept.length, kept: kept.length }
 }
 
 export function buildResearchBlock(draft: MergedDraft, spec: PromptSpec): ResearchBlock {
@@ -71,18 +73,21 @@ export function buildResearchBlock(draft: MergedDraft, spec: PromptSpec): Resear
   const frames = allFrames.filter(f => !violates(frameText(f), spec.forbiddenPhrases))
   const vocab = vocabularyLines(draft, spec)
 
+  const redFlags = spec.frameStyle === 'synthesizer' ? draft.redFlags : []
   const out: string[] = ['## 研究素材補充（baguanomics）']
   if (vocab.lines.length > 0)
     out.push('', '### 用詞', ...vocab.lines)
-  if (spec.frameStyle === 'synthesizer' && draft.redFlags.length > 0) {
+  if (redFlags.length > 0) {
     out.push('', '### Red Flags')
-    for (const r of draft.redFlags) out.push(`- [from: ${r.sourceSlug}] ${r.entry.rule}`)
+    for (const r of redFlags) out.push(`- [from: ${r.sourceSlug}] ${r.entry.rule}`)
   }
   if (frames.length > 0) {
     out.push('', '### 分析框架')
     for (const f of frames) out.push(...renderFrame(f, spec.frameStyle))
   }
   return {
+    // 贅詞規則來自規格檔，不是蒸餾出來的素材：只剩它時不算有東西可排。
+    empty: frames.length === 0 && vocab.kept === 0 && redFlags.length === 0,
     text: out.join('\n'),
     droppedFrames: allFrames.length - frames.length,
     droppedTerms: vocab.dropped,

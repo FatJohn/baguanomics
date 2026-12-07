@@ -10,11 +10,13 @@ import { NO_ITEMS_LINE } from '../compiler/items.js'
 
 const DECISIONS = ['採用', '改寫後採用', '不採用'] as const
 type Decision = typeof DECISIONS[number]
-type Kind = 'frame' | 'term' | 'redFlag'
+type Kind = 'frame' | 'term' | 'redFlag' | 'method' | 'trajectory'
 
-const KIND_BY_LABEL: Record<string, Kind> = { 框架: 'frame', 用詞: 'term', 紅線: 'redFlag' }
-const KIND_LABEL: Record<Kind, string> = { frame: '框架', term: '用詞', redFlag: '紅線' }
-const KINDS: Kind[] = ['frame', 'term', 'redFlag']
+const KIND_LABEL: Record<Kind, string> = { frame: '框架', term: '用詞', redFlag: '紅線', method: '方法', trajectory: '軌跡' }
+const KINDS: Kind[] = ['frame', 'term', 'redFlag', 'method', 'trajectory']
+const KIND_BY_LABEL = new Map(KINDS.map(k => [KIND_LABEL[k], k]))
+// 改流程前的總表只有前三類，這兩類沒有項目時不列，舊 run 的報告才跟原本一樣。
+const OPTIONAL_KINDS: readonly Kind[] = ['method', 'trajectory']
 
 interface ReviewedItem {
   id: string
@@ -52,9 +54,9 @@ export function parseReviewTable(markdown: string): ReviewedItem[] {
     const idCell = row[col.id] ?? ''
     const id = /^\[([^\]]+)\]/.exec(idCell)?.[1] ?? idCell
     const kindLabel = row[col.kind] ?? ''
-    const kind = KIND_BY_LABEL[kindLabel]
+    const kind = KIND_BY_LABEL.get(kindLabel)
     if (!kind)
-      throw new Error(`項目總表第 ${line} 行（${id}）的類型「${kindLabel}」不是框架／用詞／紅線`)
+      throw new Error(`項目總表第 ${line} 行（${id}）的類型「${kindLabel}」不是${KINDS.map(k => KIND_LABEL[k]).join('／')}`)
     const value = row[col.decision] ?? ''
     if (value !== '' && !isDecision(value))
       throw new Error(`項目總表第 ${line} 行（${id}）的決定「${value}」不是 ${DECISIONS.join('／')}`)
@@ -78,11 +80,7 @@ export function summarizeAdoption(items: readonly ReviewedItem[]): Adoption {
   })
   return {
     undecided: items.filter(i => i.decision === null).map(i => i.id),
-    byKind: {
-      frame: count(items.filter(i => i.kind === 'frame')),
-      term: count(items.filter(i => i.kind === 'term')),
-      redFlag: count(items.filter(i => i.kind === 'redFlag')),
-    },
+    byKind: Object.fromEntries(KINDS.map(k => [k, count(items.filter(i => i.kind === k))])) as Record<Kind, Count>,
     total: count(items),
   }
 }
@@ -152,7 +150,7 @@ function renderAdoption(a: Adoption): string[] {
     '',
     '| 類別 | 採用 | 總數 | 採用率 |',
     '|---|---|---|---|',
-    ...KINDS.map(k => row(KIND_LABEL[k], a.byKind[k])),
+    ...KINDS.filter(k => !OPTIONAL_KINDS.includes(k) || a.byKind[k].total > 0).map(k => row(KIND_LABEL[k], a.byKind[k])),
     row('合計', a.total),
   ]
 }

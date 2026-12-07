@@ -87,7 +87,7 @@ describe('runCompile', () => {
     const result = await runCompile({ runDir, specsDir: SPECS_DIR })
     expect(result.candidates.map(c => c.candidate.includes('價格仍在上漲時也可能已有見頂風險。'))).toEqual([true, true])
     const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
-    expect(Object.keys(summary)).toEqual(['draft', 'specsDir', 'sources', 'skippedAgents', 'candidates', 'itemsTable', 'items'])
+    expect(Object.keys(summary)).toEqual(['draft', 'specsDir', 'sources', 'notes', 'skippedAgents', 'candidates', 'itemsTable', 'items'])
     expect(Object.keys(summary.candidates[0])).toEqual(['agent', 'prompt', 'spec', 'addedLines', 'droppedFrames', 'droppedTerms', 'unsourcedFrames'])
     expect(Object.keys(summary.items[1])).toEqual(['id', 'kind', 'title', 'sourceSlug', 'agents', 'file'])
     expect(readFileSync(join(result.outDir, 'items.md'), 'utf8')).not.toContain('走向暗示')
@@ -125,5 +125,39 @@ describe('runCompile', () => {
   it('run 目錄沒有 merged draft 時丟錯', async () => {
     rmSync(join(runDir, 'merged-analyzer-prompt-draft.json'))
     await expect(runCompile({ runDir, specsDir: SPECS_DIR })).rejects.toThrow(/merged-analyzer-prompt-draft\.json/)
+  })
+
+  it('只有方法與軌跡的 draft：候選與現行 prompt 逐字相同、diff 是空的，並說明原因', async () => {
+    const source = { url: 'https://www.youtube.com/watch?v=epA', startSec: 1, endSec: 2, publishedAt: null }
+    const trajectory = { id: 'E1-T1', episodeId: 'epA', url: source.url, publishedAt: null, topic: 't', steps: [{ quote: 'q', sec: 1, move: 'm', why: null }, { quote: 'q', sec: 2, move: 'm', why: 'w' }] }
+    const method = { id: 'm1', name: '列對立假說', description: 'd', whenToUse: 'w', evidence: [{ trajectoryId: 'E1-T1', steps: [1], source }, { trajectoryId: 'E2-T1', steps: [1], source }] }
+    writeFileSync(join(runDir, 'merged-analyzer-prompt-draft.json'), JSON.stringify({
+      generatedAt: '2026-12-07T00:00:00Z',
+      sources: [],
+      frames: [],
+      vocabulary: [],
+      redFlags: [],
+      trajectories: [{ id: 'E1-T1', sourceSlug: 'yt', trajectory }],
+      methods: [{ id: 'm1', sourceSlug: 'yt', method }],
+      rawSourceRefs: [],
+    }), 'utf8')
+    const result = await runCompile({ runDir, specsDir: SPECS_DIR })
+    const specText = readFileSync(join(SPECS_DIR, 'analyst-tier1.md'), 'utf8')
+    expect(result.candidates.length).toBeGreaterThan(0)
+    for (const c of result.candidates) {
+      expect(c.diff).toBe('')
+      expect(readFileSync(join(result.outDir, 'candidates', `${c.agent}.${c.promptName}.txt`), 'utf8')).toBe(c.candidate)
+    }
+    expect(specText).toContain(result.candidates[0]?.candidate ?? 'missing')
+    expect(result.notes).toEqual(['方法與軌跡只列在項目總表，不進候選 prompt；這次的 draft 沒有框架、用詞與紅線可排進候選，候選與現行 prompt 相同。'])
+    const summary = JSON.parse(readFileSync(join(result.outDir, 'summary.json'), 'utf8'))
+    expect(summary.notes).toEqual(result.notes)
+    expect(summary.items.map((i: { id: string, kind: string }) => [i.id, i.kind])).toEqual([['M01', 'method'], ['J01', 'trajectory']])
+    expect(existsSync(join(result.outDir, 'items/M01.md'))).toBe(true)
+    expect(existsSync(join(result.outDir, 'items/J01.md'))).toBe(true)
+  })
+
+  it('draft 有框架時沒有說明', async () => {
+    expect((await runCompile({ runDir, specsDir: SPECS_DIR })).notes).toEqual([])
   })
 })
