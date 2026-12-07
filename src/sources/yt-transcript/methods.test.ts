@@ -131,4 +131,10 @@ describe('buildMethodsUserPrompt', () => {
     expect(p).toContain('1. 動作1｜原話：「原話1」')
     expect(p).toContain('2. 動作2｜為什麼跳過來：理由2｜原話：「原話2」')
   })
+
+  it('labels each trajectory with the episode number in its id when an earlier episode has none', () => {
+    const p = buildMethodsUserPrompt([traj('E2-T1', 'epB', [30, 80]), traj('E3-T1', 'epC', [10, 20])])
+    expect(p).toContain('## E2-T1｜第 2 集｜')
+    expect(p).toContain('## E3-T1｜第 3 集｜')
+  })
 })

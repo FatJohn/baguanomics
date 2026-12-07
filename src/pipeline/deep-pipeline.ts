@@ -46,19 +46,23 @@ export async function runDeepPipeline(
   mkdirSync(join(dir, 'transcripts'), { recursive: true })
   mkdirSync(join(dir, 'trajectories'), { recursive: true })
 
+  // 逐集累計、每集抽完就寫：後面的集數失敗時，前面集數為什麼被丟還查得到。
+  const droppedByEpisode: DroppedTrajectory[][] = inputs.map(() => [])
+  let droppedMethods: DroppedMethod[] = []
+  const writeDropped = (): void => writeJson(join(dir, 'dropped.json'), { trajectories: droppedByEpisode.flat(), methods: droppedMethods })
+
   try {
     const perEpisode = await pMap(inputs.map((input, i) => ({ input, no: i + 1 })), EPISODE_CONCURRENCY, async ({ input, no }) => {
       writeFileSync(join(dir, 'transcripts', `E${no}.txt`), input.transcriptText, 'utf8')
       const out = await runTrajectories(input, no, logger, promptVars)
       // 每集抽完就寫：後面的集數或歸納方法失敗時，已付費的結果還在。
       writeJson(join(dir, 'trajectories', `E${no}.json`), { episodeId: input.episodeId, title: input.title, url: input.url, publishedAt: input.publishedAt, trajectories: out.trajectories })
+      droppedByEpisode[no - 1] = out.dropped
+      writeDropped()
       return out
     })
     const trajectories = perEpisode.flatMap(e => e.trajectories)
-    const droppedTrajectories: DroppedTrajectory[] = perEpisode.flatMap(e => e.dropped)
-    let droppedMethods: DroppedMethod[] = []
-    const writeDropped = (): void => writeJson(join(dir, 'dropped.json'), { trajectories: droppedTrajectories, methods: droppedMethods })
-    writeDropped()
+    const droppedTrajectories = droppedByEpisode.flat()
     if (trajectories.length === 0)
       console.warn(`[distill] ${spec.slug}：${inputs.length} 集都沒有抽出任何思路軌跡，這個來源沒有產出`)
 

@@ -107,6 +107,7 @@ describe('runTrajectories', () => {
     ['only one step', [STEPS[0]], /至少要兩步/],
     ['negative second', [{ ...STEPS[0], sec: -1 }, STEPS[1]], /第 1 步.*秒數/],
     ['second past the duration', [STEPS[0], { ...STEPS[1], sec: 9999 }], /第 2 步.*秒數.*片長/],
+    ['second past the duration but with the quote still inside the window', [STEPS[0], { ...STEPS[3], sec: 1560 }], /第 2 步.*秒數.*片長/],
     ['empty quote', [{ ...STEPS[0], quote: ' ，' }, STEPS[1]], /第 1 步.*引句/],
     ['quote longer than 30 characters', [{ ...STEPS[0], quote: '美元這幾天漲得太快不像是單純看好經濟'.repeat(2) }, STEPS[1]], /第 1 步.*30 字/],
     ['later step without a reason', [STEPS[0], { ...STEPS[1], why: null }], /第 2 步.*為什麼/],
@@ -116,6 +117,12 @@ describe('runTrajectories', () => {
     const out = await run({ trajectories: [trajectory(steps)] })
     expect(out.trajectories).toEqual([])
     expect(out.dropped[0]?.reasons.join('\n')).toMatch(reason)
+  })
+
+  it('stores null for a blank reason on the first step, which has no previous step', async () => {
+    const out = await run({ trajectories: [trajectory([{ ...STEPS[0], why: ' ' }, STEPS[1]])] })
+    expect(out.dropped).toEqual([])
+    expect(out.trajectories[0]?.steps[0]?.why).toBeNull()
   })
 
   it('does not apply the forbidden phrase check to the speaker quote', async () => {

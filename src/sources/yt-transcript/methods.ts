@@ -28,24 +28,15 @@ export interface DroppedMethod {
   reasons: string[]
 }
 
-function episodeNumbers(trajectories: readonly Trajectory[]): Map<string, number> {
-  const out = new Map<string, number>()
-  for (const t of trajectories) {
-    if (!out.has(t.episodeId))
-      out.set(t.episodeId, out.size + 1)
-  }
-  return out
-}
-
+// 集序取軌跡編號 E<集>-T<條> 的那一段：前面的集數沒有軌跡時，重新數會跟編號對不上，模型看到兩套集序。
 export function buildMethodsUserPrompt(trajectories: readonly Trajectory[]): string {
-  const episodeNo = episodeNumbers(trajectories)
   return trajectories.map((t) => {
     const steps = t.steps.map((s, i) => [
       `${i + 1}. ${s.move}`,
       ...(s.why === null ? [] : [`為什麼跳過來：${s.why}`]),
       `原話：「${s.quote}」`,
     ].join('｜'))
-    return [`## ${t.id}｜第 ${episodeNo.get(t.episodeId) ?? 0} 集｜${t.topic}`, ...steps].join('\n')
+    return [`## ${t.id}｜第 ${/^E(\d+)-/.exec(t.id)?.[1] ?? '?'} 集｜${t.topic}`, ...steps].join('\n')
   }).join('\n\n')
 }
 
@@ -109,7 +100,7 @@ export async function runMethods(
   logger: Logger,
   vars: DeepPipelinePromptVars,
 ): Promise<{ methods: Method[], dropped: DroppedMethod[] }> {
-  const episodeCount = episodeNumbers(trajectories).size
+  const episodeCount = new Set(trajectories.map(t => t.episodeId)).size
   if (episodeCount < METHOD_MIN_EPISODES) {
     logger.emit('methods.skipped', { episodes_with_trajectories: episodeCount, reason: `軌跡只來自 ${episodeCount} 集，不到 ${METHOD_MIN_EPISODES} 集，沒有呼叫 LLM` }, 'warn')
     return { methods: [], dropped: [] }

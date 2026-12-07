@@ -5,7 +5,7 @@ import type { DeepPipelinePromptVars } from '../../pipeline/prompt-vars.js'
 import type { Trajectory } from '../../types.js'
 import type { Logger } from './logger.js'
 import { callStructured, LlmOutputError } from '../../llm.js'
-import { captionLines, QUOTE_WINDOW_AFTER_SEC, quoteWindow } from '../../pipeline/caption-quote.js'
+import { captionLines, quoteWindow } from '../../pipeline/caption-quote.js'
 import { containsForbiddenPhrase, containsTickerDirection } from '../../vendor/compliance.js'
 import { buildTrajectorySystemPrompt } from './prompts.js'
 import { TrajectoryResponse } from './response-schemas.js'
@@ -40,8 +40,8 @@ function stepProblems(step: RawTrajectory['steps'][number], index: number, input
   const at = `第 ${index + 1} 步`
   const out: string[] = []
   const quote = bare(step.quote)
-  // durationSec 是最後一段字幕的起點，不是影片結尾，所以給一個窗口的寬限；0 表示片長未知。
-  const secOk = step.sec >= 0 && (input.durationSec === 0 || step.sec <= input.durationSec + QUOTE_WINDOW_AFTER_SEC)
+  // durationSec 為 0 表示片長未知。指定影片時它是最後一段字幕的起點，引句所在那一行的秒數不會超過它。
+  const secOk = step.sec >= 0 && (input.durationSec === 0 || step.sec <= input.durationSec)
   if (!secOk)
     out.push(`${at}：秒數 ${step.sec} 為負或超過片長 ${input.durationSec}`)
   if (quote === '')
@@ -109,7 +109,8 @@ export async function runTrajectories(
           url: input.url,
           publishedAt: input.publishedAt,
           topic: t.topic,
-          steps: t.steps,
+          // 第一步沒有上一步，模型偶爾回空字串而不是 null；留著會讓 digest 的 schema 在全部集數付費跑完後才擋下。
+          steps: t.steps.map((s, i) => (i === 0 && (s.why ?? '').trim() === '' ? { ...s, why: null } : s)),
         })
       }
       logger.emit('trajectory.done', { episode: input.episodeId, kept: trajectories.length, dropped: dropped.length }, dropped.length > 0 ? 'warn' : 'info')

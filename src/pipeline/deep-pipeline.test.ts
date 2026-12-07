@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { TEST_YT_VARS } from '../__fixtures__/forbidden-phrases.js'
-import { callStructured } from '../llm.js'
+import { callStructured, LlmOutputError } from '../llm.js'
 import { EPISODE_CONCURRENCY, runDeepPipeline } from './deep-pipeline.js'
 
 vi.mock('../llm.js', async importOriginal => ({
@@ -111,6 +111,21 @@ describe('runDeepPipeline', () => {
     finally {
       warn.mockRestore()
     }
+  })
+
+  it('後面的集數失敗時，前面集數被丟的軌跡已經寫進丟棄紀錄', async () => {
+    const fabricated = { topic: '編的', steps: [{ quote: '沒講過的話', sec: 10, move: 'm', why: null }, { quote: '也沒講過', sec: 60, move: 'm', why: 'w' }] }
+    mockCall.mockImplementation(async (p) => {
+      if (p.user.startsWith('episodeId: epB')) {
+        await new Promise(r => setTimeout(r, 20))
+        throw new LlmOutputError(p.stage, new Error('bad'))
+      }
+      return { trajectories: [fabricated] }
+    })
+    await expect(runDeepPipeline([input('epA'), input('epB')], SPEC, runDir, TEST_YT_VARS)).rejects.toThrow(LlmOutputError)
+    const dropped = JSON.parse(readFileSync(join(runDir, 'per-source', 'src', 'dropped.json'), 'utf8')) as { trajectories: Array<{ episodeId: string }>, methods: unknown[] }
+    expect(dropped.trajectories.map(t => t.episodeId)).toEqual(['epA'])
+    expect(dropped.methods).toEqual([])
   })
 
   it('只有一集時不呼叫歸納方法', async () => {
