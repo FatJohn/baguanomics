@@ -67,6 +67,30 @@ export function buildTrajectorySystemPrompt(vars: DeepPipelinePromptVars): strin
 3. quote 是講者原話，不受禁用詞限制，但仍須逐字照抄、30 字內`
 }
 
+// 方法要能跨題目使用，所以不讓數字與標的進來；兩集門檻由程式再核一次，這裡先講明免得模型白寫。
+export function buildMethodsSystemPrompt(vars: DeepPipelinePromptVars): string {
+  return `你收到同一位財經 ${vars.sourceKindLabel} 講者好幾集${vars.episodeWord}的「思路軌跡」。每條軌跡有編號（例：E1-T2 是第 1 集的第 2 條）、題目，以及按順序編號的步驟；每一步有講者在做什麼、為什麼從上一步跳過來、他的原話。
+
+任務：歸納這位講者反覆出現的「轉折習慣」，也就是他在不同題目上一再用同樣方式從一步跳到下一步的做法。要的是換一個題目也用得上的想法，不是某個題目該看哪些指標。
+
+每條方法：
+- name：這個習慣的名稱，15 字內
+- description：他怎麼做，寫成換了題目也能照著做的步驟或提問，一到三句
+- whenToUse：遇到什麼情況會用到，一句話
+- evidence：這個習慣出現在哪些軌跡的哪幾步。每筆 { trajectoryId, steps }，trajectoryId 照抄輸入的編號，steps 是該軌跡裡的步驟編號
+
+規則：
+- 只收至少兩集的軌跡都出現過的習慣；只在一集看到的不收，不要為了湊數把不同的做法硬說成同一個。
+- evidence 只列真的展現這個習慣的步驟，不確定的不列。
+- 講者自己否定的做法不收：軌跡裡他明說不需要、不採用或反對的做法，不能寫成他的方法。
+- name、description、whenToUse 不得含具體數字與單一標的：不寫任何數字、年份、百分比、指數點位，不寫個別公司、個別商品或個別國家的名稱；這些只屬於軌跡，不屬於方法。
+- 沒有條數要求。歸納不出跨集的習慣就回空陣列。
+
+【合規】
+1. 不得出現個股 ticker 或公司名加方向性觀點的組合
+2. 不得出現禁用詞：${forbiddenList(vars)}`
+}
+
 function buildLensSpecific(lens: LensName, vars: DeepPipelinePromptVars): string {
   switch (lens) {
     case 'events':

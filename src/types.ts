@@ -58,7 +58,7 @@ export type CustomSourceConfig = z.infer<typeof CustomSourceConfigSchema>
 // --- Digest ---
 
 // 逐字稿的出處是影片網址加起訖秒數與發布時間（null＝不明）；skill markdown 是檔案網址、文字檔只有檔名，不帶秒數與發布時間。
-const FrameSourceSchema = z.object({
+export const FrameSourceSchema = z.object({
   url: z.string().min(1),
   startSec: z.number().int().nonnegative().optional(),
   endSec: z.number().int().nonnegative().optional(),
@@ -117,6 +117,20 @@ export const TrajectorySchema = z.object({
   steps: z.array(TrajectoryStepSchema).min(2),
 })
 export type Trajectory = z.infer<typeof TrajectorySchema>
+
+// 方法：從多集軌跡歸納出的轉折習慣。evidence 指回軌跡的哪幾步（steps 從 1 起），source 是那幾步的影片位置。
+export const MethodSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().min(1),
+  whenToUse: z.string().min(1),
+  evidence: z.array(z.object({
+    trajectoryId: z.string().min(1),
+    steps: z.array(z.number().int().positive()).min(1),
+    source: FrameSourceSchema,
+  })).min(2),
+})
+export type Method = z.infer<typeof MethodSchema>
 
 const ComplianceSchema = z.object({
   redFlags: z.array(RedFlagItemSchema).default([]),

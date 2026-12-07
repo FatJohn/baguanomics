@@ -82,3 +82,12 @@ export const TrajectoryResponse = z.object({
     steps: z.array(z.object({ quote: z.string(), sec: z.number().int(), move: z.string(), why: z.string().nullable() })),
   })),
 })
+
+export const MethodsResponse = z.object({
+  methods: z.array(z.object({
+    name: z.string(),
+    description: z.string(),
+    whenToUse: z.string(),
+    evidence: z.array(z.object({ trajectoryId: z.string(), steps: z.array(z.number().int()) })),
+  })),
+})

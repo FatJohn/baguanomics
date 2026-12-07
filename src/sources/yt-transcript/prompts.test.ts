@@ -6,6 +6,7 @@ import { FIXTURE_FORBIDDEN_PHRASES, TEST_YT_VARS } from '../../__fixtures__/forb
 import {
   buildConsolidatorSystemPrompt,
   buildLensExtractorSystemPrompt,
+  buildMethodsSystemPrompt,
   buildSegmenterSystemPrompt,
   buildTrajectorySystemPrompt,
 } from './prompts.js'
@@ -41,6 +42,30 @@ describe('buildTrajectorySystemPrompt', () => {
     for (const phrase of FIXTURE_FORBIDDEN_PHRASES)
       expect(p).toContain(`「${phrase}」`)
     expect(p).toContain('quote 是講者原話，不受禁用詞限制')
+  })
+})
+
+describe('buildMethodsSystemPrompt', () => {
+  const p = buildMethodsSystemPrompt(TEST_YT_VARS)
+
+  it('only accepts habits seen in at least two episodes and rejects what the speaker disowns', () => {
+    expect(p).toContain('只收至少兩集的軌跡都出現過的習慣')
+    expect(p).toContain('講者自己否定的做法不收')
+  })
+
+  it('bans concrete numbers and single names from the method text', () => {
+    expect(p).toContain('不得含具體數字與單一標的')
+  })
+
+  it('sets no minimum count or length', () => {
+    expect(p).not.toMatch(/至少\s*[\d,]+\s*(條|字)/)
+    expect(p).not.toMatch(/最多\s*\d+\s*條/)
+    expect(p).toContain('回空陣列')
+  })
+
+  it('lists every forbidden phrase', () => {
+    for (const phrase of FIXTURE_FORBIDDEN_PHRASES)
+      expect(p).toContain(`「${phrase}」`)
   })
 })
 
@@ -175,6 +200,7 @@ interface Baseline {
   lens_analyst_frames: string
   consolidator: string
   trajectory: string
+  methods: string
 }
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
@@ -204,6 +230,10 @@ describe('yT prompt-vars byte-for-byte snapshot', () => {
 
   it('trajectory prompt with TEST_YT_VARS matches baseline exactly', () => {
     expect(buildTrajectorySystemPrompt(TEST_YT_VARS)).toBe(baseline.trajectory)
+  })
+
+  it('methods prompt with TEST_YT_VARS matches baseline exactly', () => {
+    expect(buildMethodsSystemPrompt(TEST_YT_VARS)).toBe(baseline.methods)
   })
 
   it('consolidator prompt with TEST_YT_VARS matches baseline exactly', () => {
