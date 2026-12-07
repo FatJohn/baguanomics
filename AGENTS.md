@@ -7,7 +7,7 @@
 
 ## 專案是什麼
 
-baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、podcast 音檔轉成的逐字稿、skill markdown、本機文字檔）蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。系統是四支手動執行的 CLI（`pnpm distill`、`pnpm compile`、`pnpm metrics`、`pnpm gap`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔與公開網站的報告頁、只寫自己的輸出目錄；候選要不要併進 suanomics 由人在項目總表上逐條決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [使用指南](docs/usage.md)。
+baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics) 的 prompt 研究工具：把財經素材（YouTube 逐字稿、podcast 音檔轉成的逐字稿、skill markdown、本機文字檔）蒸餾成可逐條審的項目（逐字稿產出講者的思路軌跡與跨集歸納的方法，skill 與文字檔產出分析框架、用詞與紅線），再依 suanomics 的目標 prompt 規格檔產出項目總表、候選 prompt 與 diff；方法與軌跡只列在項目總表，不進候選 prompt。系統是四支手動執行的 CLI（`pnpm distill`、`pnpm compile`、`pnpm metrics`、`pnpm gap`），沒有 server、排程與資料庫。它只讀 suanomics 的規格檔與公開網站的報告頁、只寫自己的輸出目錄；候選要不要併進 suanomics 由人在項目總表上逐條決定。架構與邊界見 [設計依據](docs/architecture/design-basis.md)，用法見 [使用指南](docs/usage.md)。
 
 ## 指令
 
