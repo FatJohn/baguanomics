@@ -23,6 +23,7 @@ describe('buildTrajectorySystemPrompt', () => {
     expect(p).toContain('不在比方或第一個小結收尾')
     expect(p).toContain('質疑自己剛下的結論')
     expect(p).toContain('整集從頭到尾都要讀')
+    expect(p).toContain('他沒有接著講就在那裡收尾')
   })
 
   it('lists every forbidden phrase and exempts the quote', () => {
