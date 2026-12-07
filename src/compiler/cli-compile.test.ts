@@ -157,6 +157,20 @@ describe('runCompile', () => {
     expect(existsSync(join(result.outDir, 'items/J01.md'))).toBe(true)
   })
 
+  it('draft 的框架、用詞與紅線全被濾掉時不說 draft 沒有這三類', async () => {
+    const path = join(runDir, 'merged-analyzer-prompt-draft.json')
+    const draft = JSON.parse(readFileSync(path, 'utf8'))
+    for (const group of draft.frames) {
+      for (const item of group.items) item.frame.description = '建議買進'
+    }
+    const source = { url: 'https://www.youtube.com/watch?v=epA', startSec: 1, endSec: 2, publishedAt: null }
+    const trajectory = { id: 'E1-T1', episodeId: 'epA', url: source.url, publishedAt: null, topic: 't', steps: [{ quote: 'q', sec: 1, move: 'm', why: null }, { quote: 'q', sec: 2, move: 'm', why: 'w' }] }
+    writeFileSync(path, JSON.stringify({ ...draft, vocabulary: [], redFlags: [], trajectories: [{ id: 'E1-T1', sourceSlug: 'yt', trajectory }] }), 'utf8')
+    const result = await runCompile({ runDir, specsDir: SPECS_DIR })
+    expect(result.candidates.every(c => c.diff === '')).toBe(true)
+    expect(result.notes).toEqual([])
+  })
+
   it('draft 有框架時沒有說明', async () => {
     expect((await runCompile({ runDir, specsDir: SPECS_DIR })).notes).toEqual([])
   })
