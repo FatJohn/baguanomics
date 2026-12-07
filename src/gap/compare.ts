@@ -1,7 +1,9 @@
+import type { CaptionLine } from '../pipeline/caption-quote.js'
 import type { TranscriptInput } from '../pipeline/deep-pipeline.js'
 import type { ReportAspect } from './report-aspects.js'
 import { z } from 'zod'
 import { callStructured } from '../llm.js'
+import { captionLines, QUOTE_WINDOW_AFTER_SEC, quoteWindow } from '../pipeline/caption-quote.js'
 import { formatTimestamp } from '../sources/yt-transcript/transcript-fetcher.js'
 import { complianceClause, squash, withOutputRetries } from './stage.js'
 
@@ -9,9 +11,6 @@ export const COMPARE_MAX_ATTEMPTS = 2
 /** 同時比對幾支影片。 */
 export const COMPARE_CONCURRENCY = 3
 const TIMEOUT_MS = 180_000
-// 模型給的秒數常落在講到那句話的前後一段；窗口外才算出處對不上。
-const QUOTE_WINDOW_BEFORE_SEC = 30
-const QUOTE_WINDOW_AFTER_SEC = 90
 
 const Response = z.object({
   gaps: z.array(z.object({
@@ -67,31 +66,14 @@ function userPrompt(aspects: readonly ReportAspect[], program: TranscriptInput):
   return `## 報告面向\n\n${list}\n\n## 節目逐字稿：${program.title}\n\n${program.transcriptText}`
 }
 
-interface CaptionLine { sec: number, text: string }
-
-// 字幕段的文字本身可能帶換行（transcript-fetcher 只 trim），沒有時間戳的行屬於上一段。
-function captionLines(transcript: string): CaptionLine[] {
-  const lines: CaptionLine[] = []
-  for (const line of transcript.split('\n')) {
-    const m = line.match(/^\[(?:(\d+):)?(\d+):(\d+)\]\s?(.*)$/)
-    const last = lines.at(-1)
-    if (m)
-      lines.push({ sec: Number(m[1] ?? 0) * 3600 + Number(m[2]) * 60 + Number(m[3]), text: m[4] ?? '' })
-    else if (last)
-      last.text += line
-  }
-  return lines
-}
-
 function rejectReason(g: z.infer<typeof Response>['gaps'][number], aspects: readonly ReportAspect[], lines: readonly CaptionLine[], durationSec: number): string | null {
   // durationSec 是最後一段字幕的起點，不是影片結尾，所以給一個窗口的寬限。
   if (g.startSec < 0 || g.startSec > durationSec + QUOTE_WINDOW_AFTER_SEC)
     return `秒數 ${g.startSec} 超過片長 ${durationSec} 加 ${QUOTE_WINDOW_AFTER_SEC} 秒`
   if (g.kind === 'opposite' && !aspects.some(a => a.id === g.reportAspectId))
     return `方向相反卻對不到報告面向 ${g.reportAspectId ?? 'null'}`
-  const from = Math.max(0, g.startSec - QUOTE_WINDOW_BEFORE_SEC)
-  const to = g.startSec + QUOTE_WINDOW_AFTER_SEC
-  const windowText = squash(lines.filter(l => l.sec >= from && l.sec <= to).map(l => l.text).join(''))
+  const { from, to, text } = quoteWindow(lines, g.startSec)
+  const windowText = squash(text)
   const quote = squash(g.programQuote)
   if (quote === '' || !windowText.includes(quote))
     return `原話不在 ${formatTimestamp(from)}–${formatTimestamp(to)} 的字幕裡`
