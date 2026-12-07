@@ -20,6 +20,8 @@ function digest(slug: string, frames: Array<Partial<Digest['analystFrames'][numb
     })),
     analysisChecks: [],
     vocabulary: [],
+    trajectories: [],
+    methods: [],
     rawSourceRef: {},
   }
 }
@@ -183,5 +185,47 @@ describe('renderMergedMarkdown：框架出處', () => {
     const md = renderMergedMarkdown([a], '2026-04-22T00:00:00Z')
     expect(md).toContain('  sources: https://www.youtube.com/watch?v=vidA&t=10s（0:10–0:20）\n  citedSource: 出處不明')
     expect(md).toContain('  sources: https://example.com/yt\n  citedSource: 美國勞工統計局')
+  })
+})
+
+describe('mergeDigests：軌跡與方法', () => {
+  const trajectory = {
+    id: 'E1-T1',
+    episodeId: 'epA',
+    url: 'https://www.youtube.com/watch?v=epA',
+    publishedAt: null,
+    topic: '美元與流動性',
+    steps: [{ quote: '漲得太快', sec: 65, move: '注意到異常', why: null }, { quote: '是不是缺錢', sec: 130, move: '提出另一種解釋', why: '看好經濟說不通' }],
+  }
+  const source = { url: 'https://www.youtube.com/watch?v=epA', startSec: 65, endSec: 130, publishedAt: null }
+  const method = { id: 'm1', name: '列對立假說', description: '先列另一種解釋。', whenToUse: '走勢與說法對不上時', evidence: [{ trajectoryId: 'E1-T1', steps: [1, 2], source }, { trajectoryId: 'E2-T1', steps: [1], source: { ...source, url: 'https://www.youtube.com/watch?v=epB' } }] }
+  const yt: Digest = { sourceSlug: 'yt', sourceKind: 'yt-transcript', generatedAt: '2026-04-22T00:00:00Z', analystFrames: [], analysisChecks: [], vocabulary: [], trajectories: [trajectory], methods: [method], rawSourceRef: {} }
+
+  it('draft 同時帶逐字稿來源的軌跡、方法與 light 來源的框架，各自保留來源', () => {
+    const { draft } = mergeDigests([yt, digest('skill', [{ name: 'f1' }])])
+    expect(draft.trajectories).toEqual([{ id: 'E1-T1', sourceSlug: 'yt', trajectory }])
+    expect(draft.methods).toEqual([{ id: 'm1', sourceSlug: 'yt', method }])
+    expect(draft.frames.flatMap(g => g.items.map(i => i.sourceSlug))).toEqual(['skill'])
+  })
+
+  it('markdown 列出方法的依據連結與軌跡的每一步', () => {
+    const { markdown } = mergeDigests([yt])
+    expect(markdown).toContain('## Part F: Methods')
+    expect(markdown).toContain('- [from: yt] **列對立假說**')
+    expect(markdown).toContain('E1-T1 第 1、2 步：https://www.youtube.com/watch?v=epA&t=65s')
+    expect(markdown).toContain('## Part G: Trajectories')
+    expect(markdown).toContain('### [from: yt] E1-T1 美元與流動性')
+    expect(markdown).toContain('2. [2:10] 提出另一種解釋（看好經濟說不通）「是不是缺錢」')
+  })
+
+  it('逐字稿來源一條軌跡都沒有時照樣合併，不丟錯', () => {
+    const { draft } = mergeDigests([{ ...yt, trajectories: [], methods: [] }])
+    expect([draft.frames, draft.trajectories, draft.methods]).toEqual([[], [], []])
+  })
+
+  it('沒有軌跡與方法時兩段寫明沒有', () => {
+    const { markdown } = mergeDigests([digest('skill', [{ name: 'f1' }])])
+    expect(markdown).toContain('(no methods)')
+    expect(markdown).toContain('(no trajectories)')
   })
 })

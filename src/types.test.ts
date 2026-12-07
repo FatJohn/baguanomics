@@ -24,6 +24,25 @@ describe('digestSchema', () => {
     expect(parsed.vocabulary).toEqual([])
   })
 
+  it.each(['yt-transcript', 'podcast-rss'])('accepts a %s digest with no frames: transcript sources produce trajectories and methods instead', (sourceKind) => {
+    const parsed = DigestSchema.parse({ sourceSlug: 's', sourceKind, generatedAt: '2026-04-22T10:00:00Z', analystFrames: [], rawSourceRef: {} })
+    expect(parsed.trajectories).toEqual([])
+    expect(parsed.methods).toEqual([])
+  })
+
+  it('rejects a trajectory with a single step and a method backed by one evidence entry', () => {
+    const base = { sourceSlug: 's', sourceKind: 'yt-transcript', generatedAt: '2026-04-22T10:00:00Z', analystFrames: [], rawSourceRef: {} }
+    const step = { quote: 'q', sec: 1, move: 'm', why: null }
+    expect(DigestSchema.safeParse({ ...base, trajectories: [{ id: 'E1-T1', episodeId: 'e', url: 'https://x.test', publishedAt: null, topic: 't', steps: [step] }] }).success).toBe(false)
+    const evidence = { trajectoryId: 'E1-T1', steps: [1], source: { url: 'https://x.test', startSec: 1, endSec: 1 } }
+    expect(DigestSchema.safeParse({ ...base, methods: [{ id: 'a', name: 'n', description: 'd', whenToUse: 'w', evidence: [evidence] }] }).success).toBe(false)
+    expect(DigestSchema.safeParse({ ...base, methods: [{ id: 'a', name: 'n', description: 'd', whenToUse: 'w', evidence: [evidence, evidence] }] }).success).toBe(true)
+  })
+
+  it.each(['skill-markdown', 'custom-text'])('rejects a %s digest with zero analystFrames', (sourceKind) => {
+    expect(() => DigestSchema.parse({ sourceSlug: 's', sourceKind, generatedAt: '2026-04-22T10:00:00Z', analystFrames: [], rawSourceRef: {} })).toThrow()
+  })
+
   it('rejects digest with zero analystFrames (min 1)', () => {
     const input = {
       sourceSlug: 'skill-foo',
@@ -177,6 +196,12 @@ describe('mergedDraftSchema', () => {
       rawSourceRefs: [{ sourceSlug: 's1', ref: { url: 'http://example.com' } }],
     }
     expect(MergedDraftSchema.safeParse(valid).success).toBe(true)
+  })
+
+  it('舊 run 的 draft 沒有軌跡與方法欄位時補成空陣列', () => {
+    const parsed = MergedDraftSchema.parse({ generatedAt: '2026-04-25T00:00:00Z', sources: [], frames: [], vocabulary: [], redFlags: [], rawSourceRefs: [] })
+    expect(parsed.trajectories).toEqual([])
+    expect(parsed.methods).toEqual([])
   })
 
   it('框架沒有出處時不收', () => {

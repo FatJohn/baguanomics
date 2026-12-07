@@ -8,7 +8,7 @@ function clock(totalSec: number): string {
 }
 
 // 影片出處要能點了直接跳到那一段，所以網址帶 t 參數；文字檔的檔名不是 URL，原樣輸出。
-function link(source: FrameSource): string {
+export function sourceLink(source: FrameSource): string {
   if (source.startSec === undefined || !URL.canParse(source.url))
     return source.url
   const url = new URL(source.url)
@@ -34,6 +34,6 @@ export function formatFrameSources(sources: readonly FrameSource[]): string {
       s.startSec !== undefined && s.endSec !== undefined ? `${clock(s.startSec)}–${clock(s.endSec)}` : undefined,
       published(s.publishedAt),
     ].filter(p => p !== undefined)
-    return parts.length > 0 ? `${link(s)}（${parts.join('，')}）` : link(s)
+    return parts.length > 0 ? `${sourceLink(s)}（${parts.join('，')}）` : sourceLink(s)
   }).join('、')
 }

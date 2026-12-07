@@ -143,15 +143,23 @@ const RawSourceRefSchema = z.object({
   commitSha: z.string().nullish().transform(v => v ?? undefined).optional(),
 })
 
+// 逐字稿來源產軌跡與方法、不產框架；skill markdown 與文字檔來源只產框架，一條都沒有就是蒸餾失敗。
+const TRANSCRIPT_KINDS: readonly SourceKind[] = ['yt-transcript', 'podcast-rss']
+
 export const DigestSchema = z.object({
   sourceSlug: z.string().min(1),
   sourceKind: SourceKindSchema,
   generatedAt: z.string().datetime(),
-  analystFrames: z.array(AnalystFrameSchema).min(1),
+  analystFrames: z.array(AnalystFrameSchema),
   analysisChecks: z.array(AnalysisCheckSchema).default([]),
   vocabulary: z.array(VocabularyItemSchema).default([]),
   compliance: ComplianceSchema.optional(),
+  trajectories: z.array(TrajectorySchema).default([]),
+  methods: z.array(MethodSchema).default([]),
   rawSourceRef: RawSourceRefSchema,
+}).refine(d => d.analystFrames.length > 0 || TRANSCRIPT_KINDS.includes(d.sourceKind), {
+  message: 'skill-markdown 與 custom-text 來源至少要有一條框架',
+  path: ['analystFrames'],
 })
 export type Digest = z.infer<typeof DigestSchema>
 export type AnalystFrame = z.infer<typeof AnalystFrameSchema>
@@ -193,6 +201,9 @@ export const MergedDraftSchema = z.object({
   })),
   vocabulary: z.array(VocabItemSchema),
   redFlags: z.array(RedFlagDraftItemSchema),
+  // 舊 run 的 draft 沒有這兩欄，補空陣列才能照樣 compile。
+  trajectories: z.array(z.object({ id: z.string().min(1), sourceSlug: z.string(), trajectory: TrajectorySchema })).default([]),
+  methods: z.array(z.object({ id: z.string().min(1), sourceSlug: z.string(), method: MethodSchema })).default([]),
   rawSourceRefs: z.array(z.object({
     sourceSlug: z.string(),
     ref: z.object({

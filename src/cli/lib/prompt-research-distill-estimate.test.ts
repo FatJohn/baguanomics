@@ -10,9 +10,9 @@ import { DISTILL_MAX_ATTEMPTS } from '../../distillers/build-digest.js'
 import { COMPARE_CONCURRENCY, COMPARE_MAX_ATTEMPTS } from '../../gap/compare.js'
 import { REPORT_ASPECTS_MAX_ATTEMPTS } from '../../gap/report-aspects.js'
 import { LLM_SDK_MAX_RETRIES, LlmOutputError, transcribeCostUsd } from '../../llm.js'
-import { CONSOLIDATOR_MAX_ATTEMPTS } from '../../sources/yt-transcript/consolidator.js'
-import { LENS_MAX_ATTEMPTS } from '../../sources/yt-transcript/lens-extractors.js'
-import { SEGMENTER_MAX_ATTEMPTS } from '../../sources/yt-transcript/segmenter.js'
+import { EPISODE_CONCURRENCY } from '../../pipeline/deep-pipeline.js'
+import { METHODS_MAX_ATTEMPTS } from '../../sources/yt-transcript/methods.js'
+import { TRAJECTORY_MAX_ATTEMPTS } from '../../sources/yt-transcript/trajectory.js'
 import { estimateTotalCalls } from './llm-run-budget.js'
 import { estimateGapDiff, estimatePromptResearchDistill, estimateTranscribeUsd } from './prompt-research-distill-estimate.js'
 
@@ -34,12 +34,22 @@ function httpWorstCase(e: LlmRunEstimate): number {
   return e.terms.reduce((sum, t) => sum + t.units * t.callsPerUnit * t.httpMultiplier, 0)
 }
 
-const YT_PER_EPISODE = SEGMENTER_MAX_ATTEMPTS + 6 * LENS_MAX_ATTEMPTS
-const YT_PER_RUN = CONSOLIDATOR_MAX_ATTEMPTS + DISTILL_MAX_ATTEMPTS
+const YT_PER_EPISODE = TRAJECTORY_MAX_ATTEMPTS
+const YT_PER_RUN = METHODS_MAX_ATTEMPTS
 
 describe('estimatePromptResearchDistill：公式', () => {
-  it('yt-transcript count=5 → 76（5 × (2 segmenter + 12 lens) + 3 consolidator + 3 distill）', () => {
-    expect(estimateTotalCalls(estimatePromptResearchDistill([ytSpec(5)]))).toBe(76)
+  it('yt-transcript count=5 → 12（5 × 2 抽軌跡 + 2 歸納方法）', () => {
+    expect(estimateTotalCalls(estimatePromptResearchDistill([ytSpec(5)]))).toBe(12)
+  })
+
+  it('10 集 → 10 × 抽軌跡重試上限 + 1 × 歸納方法重試上限', () => {
+    expect(estimateTotalCalls(estimatePromptResearchDistill([ytSpec(10)]))).toBe(10 * TRAJECTORY_MAX_ATTEMPTS + METHODS_MAX_ATTEMPTS)
+  })
+
+  it('只有 1 集時不含歸納方法', () => {
+    const e = estimatePromptResearchDistill([ytSpec(1)])
+    expect(estimateTotalCalls(e)).toBe(TRAJECTORY_MAX_ATTEMPTS)
+    expect(e.terms.some(t => t.label.includes('歸納方法'))).toBe(false)
   })
 
   it('videoUrls 來源以影片數為集數', () => {
@@ -54,7 +64,7 @@ describe('estimatePromptResearchDistill：公式', () => {
 
   it('config 沒帶合法 count 時 fallback 到 YtSourceConfigSchema 的預設值 5', () => {
     const spec: SourceSpec = { kind: 'yt-transcript', slug: 'y', displayName: 'y', pipeline: 'deep', config: { playlistUrl: 'https://x/streams' } }
-    expect(estimateTotalCalls(estimatePromptResearchDistill([spec]))).toBe(76)
+    expect(estimateTotalCalls(estimatePromptResearchDistill([spec]))).toBe(12)
   })
 
   it('skill-markdown／custom-text 固定 DISTILL_MAX_ATTEMPTS 次', () => {
@@ -63,25 +73,25 @@ describe('estimatePromptResearchDistill：公式', () => {
 
   it('多個 source 加總', () => {
     const e = estimatePromptResearchDistill([ytSpec(5), skillSpec('a'), skillSpec('b')])
-    expect(estimateTotalCalls(e)).toBe(76 + 2 * DISTILL_MAX_ATTEMPTS)
+    expect(estimateTotalCalls(e)).toBe(12 + 2 * DISTILL_MAX_ATTEMPTS)
   })
 
   it('hTTP 最壞值 = 業務重試上限 × (SDK maxRetries + 1)', () => {
-    expect(httpWorstCase(estimatePromptResearchDistill([ytSpec(5)]))).toBe(76 * (LLM_SDK_MAX_RETRIES + 1))
+    expect(httpWorstCase(estimatePromptResearchDistill([ytSpec(5)]))).toBe(12 * (LLM_SDK_MAX_RETRIES + 1))
   })
 })
 
-describe('estimatePromptResearchDistill：peak（EPISODE_CONCURRENCY=3 × LENS_CONCURRENCY=3 兩層巢狀）', () => {
-  it('count=1 → 3、count=2 → 6、count=3 與 100 都封頂 9', () => {
-    expect(estimatePromptResearchDistill([ytSpec(1)]).peak).toBe(3)
-    expect(estimatePromptResearchDistill([ytSpec(2)]).peak).toBe(6)
-    expect(estimatePromptResearchDistill([ytSpec(3)]).peak).toBe(9)
-    expect(estimatePromptResearchDistill([ytSpec(100)]).peak).toBe(9)
+describe('estimatePromptResearchDistill：peak（同時處理的集數）', () => {
+  it('count=1 → 1、count=2 → 2、count 超過 EPISODE_CONCURRENCY 時封頂', () => {
+    expect(estimatePromptResearchDistill([ytSpec(1)]).peak).toBe(1)
+    expect(estimatePromptResearchDistill([ytSpec(2)]).peak).toBe(2)
+    expect(estimatePromptResearchDistill([ytSpec(10)]).peak).toBe(EPISODE_CONCURRENCY)
+    expect(estimatePromptResearchDistill([ytSpec(100)]).peak).toBe(EPISODE_CONCURRENCY)
   })
 
   it('skill-markdown 無扇出，peak=1；多個 source 取最大值不加總', () => {
     expect(estimatePromptResearchDistill([skillSpec()]).peak).toBe(1)
-    expect(estimatePromptResearchDistill([ytSpec(1), skillSpec()]).peak).toBe(3)
+    expect(estimatePromptResearchDistill([ytSpec(2), skillSpec()]).peak).toBe(2)
   })
 })
 
@@ -106,7 +116,7 @@ describe('estimatePromptResearchDistill：podcast-rss', () => {
     expect(stt?.units).toBe(6)
     expect(stt?.callsPerUnit).toBe(1)
     expect(estimateTotalCalls(e)).toBe(6 + 3 * YT_PER_EPISODE + YT_PER_RUN)
-    expect(e.peak).toBe(9)
+    expect(e.peak).toBe(EPISODE_CONCURRENCY)
   })
 
   it('沒有選集結果時以 count 當集數、每集 1 段', () => {
@@ -142,37 +152,23 @@ const llmState = vi.hoisted(() => ({
   behaviors: {} as Record<string, StageBehavior>,
 }))
 
-const LENS_SUCCESS: Record<string, unknown> = {
-  'lens:events': { episodeId: 'ep1', events: [] },
-  'lens:cited_sources': { episodeId: 'ep1', sources: [] },
-  'lens:entities': { episodeId: 'ep1', entities: [] },
-  'lens:reasoning_chains': { episodeId: 'ep1', chains: [] },
-  'lens:impacts': { episodeId: 'ep1', impacts: [] },
-  'lens:analyst_frames': { episodeId: 'ep1', frames: [] },
-}
-
 function successFor(stage: string): unknown {
-  if (stage === 'segmenter') {
-    return {
-      episodeId: 'ep1',
-      durationSec: 600,
-      segments: [{ startSec: 0, endSec: 10, topic: 'other', headline: 'h', relevance: 0.5 }],
-      keptTopics: [],
-      droppedMinutes: { joke: 0, ad: 0, chitchat: 0, other: 0 },
-    }
+  if (stage === 'trajectory') {
+    return { trajectories: [{ topic: '題目', steps: [
+      { quote: '逐字稿內容', sec: 0, move: '注意到異常', why: null },
+      { quote: '逐字稿內容', sec: 0, move: '提出另一種解釋', why: '原本的說法對不上' },
+    ] }] }
   }
-  if (stage === 'consolidator')
-    return { markdown: '測試 consolidated markdown output，無違規字眼' }
+  if (stage === 'methods')
+    return { methods: [{ name: '列對立假說', description: '先列另一種解釋。', whenToUse: '說法對不上時', evidence: [{ trajectoryId: 'E1-T1', steps: [2] }, { trajectoryId: 'E2-T1', steps: [2] }] }] }
   if (stage === 'distill') {
     return {
-      analystFrames: [{ name: 'a', description: 'd', whenToApply: 'w', questions: ['q'], sourceRefs: [{ episodeId: '7-V-NWQpF7I', startSec: 0, endSec: 10 }], citedSource: null, unsourcedClaim: false }],
+      analystFrames: [{ name: 'a', description: 'd', whenToApply: 'w', questions: ['q'], sourceRefs: [], citedSource: null, unsourcedClaim: false }],
       analysisChecks: [],
       vocabulary: [],
       compliance: { redFlags: [], suggestedDisclaimer: null },
     }
   }
-  if (stage in LENS_SUCCESS)
-    return LENS_SUCCESS[stage]
   throw new Error(`unclassified stage in test mock: ${stage}`)
 }
 
@@ -215,9 +211,9 @@ vi.mock('../../sources/yt-transcript/video-meta.js', () => ({
   }),
 }))
 
-const ONE_VIDEO = ytVideosSpec(['https://www.youtube.com/watch?v=7-V-NWQpF7I'])
+const TWO_VIDEOS = ytVideosSpec(['https://www.youtube.com/watch?v=7-V-NWQpF7I', 'https://www.youtube.com/watch?v=OAMCHF-82e8'])
 
-async function runProbe(spec: SourceSpec = ONE_VIDEO): Promise<unknown> {
+async function runProbe(spec: SourceSpec = TWO_VIDEOS): Promise<unknown> {
   const { dispatchSource } = await import('../../sources/index.js')
   const runDir = mkdtempSync(join(tmpdir(), 'prd-estimate-test-'))
   try {
@@ -234,32 +230,32 @@ describe('estimatePromptResearchDistill：mock callStructured，真跑 dispatchS
     llmState.behaviors = {}
   })
 
-  it('每個 stage 都重試到最後一次才成功時，總呼叫數等於估算（1 支影片 → 20）', async () => {
-    const lensBehavior: StageBehavior = { kind: 'succeed-after', failsBefore: LENS_MAX_ATTEMPTS - 1 }
+  it('每個 stage 都重試到最後一次才成功時，總呼叫數等於估算（2 支影片 → 6）', async () => {
     llmState.behaviors = {
-      segmenter: { kind: 'succeed-after', failsBefore: SEGMENTER_MAX_ATTEMPTS - 1 },
-      ...Object.fromEntries(Object.keys(LENS_SUCCESS).map(k => [k, lensBehavior])),
-      consolidator: { kind: 'succeed-after', failsBefore: CONSOLIDATOR_MAX_ATTEMPTS - 1 },
-      distill: { kind: 'succeed-after', failsBefore: DISTILL_MAX_ATTEMPTS - 1 },
+      // 呼叫次數按 stage 累計、兩集同時跑：兩集各自的前幾次都要失敗，所以乘上集數。
+      trajectory: { kind: 'succeed-after', failsBefore: 2 * (TRAJECTORY_MAX_ATTEMPTS - 1) },
+      methods: { kind: 'succeed-after', failsBefore: METHODS_MAX_ATTEMPTS - 1 },
     }
 
-    const digest = await runProbe() as { analystFrames: unknown[] }
-    expect(digest.analystFrames.length).toBeGreaterThan(0)
+    const digest = await runProbe() as { trajectories: unknown[], methods: unknown[] }
+    expect(digest.trajectories).toHaveLength(2)
+    expect(digest.methods).toHaveLength(1)
 
     const total = Object.values(llmState.calls).reduce((a, b) => a + b, 0)
-    expect(total).toBe(estimateTotalCalls(estimatePromptResearchDistill([ONE_VIDEO])))
-    expect(total).toBe(20)
+    expect(total).toBe(estimateTotalCalls(estimatePromptResearchDistill([TWO_VIDEOS])))
+    expect(total).toBe(6)
   })
 
   it.each([
-    ['segmenter', SEGMENTER_MAX_ATTEMPTS],
-    ['lens:events', LENS_MAX_ATTEMPTS],
-    ['consolidator', CONSOLIDATOR_MAX_ATTEMPTS],
-    ['distill', DISTILL_MAX_ATTEMPTS],
+    ['trajectory', TRAJECTORY_MAX_ATTEMPTS],
+    ['methods', METHODS_MAX_ATTEMPTS],
   ])('探針｜%s 永遠回不合格輸出 → 丟例外前呼叫次數等於估算常數', async (stage, expected) => {
     llmState.behaviors = { [stage]: { kind: 'always-bad' } }
     await expect(runProbe()).rejects.toThrow(LlmOutputError)
-    expect(llmState.calls[stage]).toBe(expected)
+    // 抽軌跡同時處理兩集，一集丟錯時另一集可能已經打出去，所以按集數換算。
+    expect((llmState.calls[stage] ?? 0) % expected).toBe(0)
+    expect(llmState.calls[stage]).toBeGreaterThanOrEqual(expected)
+    expect(llmState.calls[stage]).toBeLessThanOrEqual(expected * 2)
   })
 
   it('探針｜custom-text distill 永遠回不合格輸出 → DISTILL_MAX_ATTEMPTS 次', async () => {

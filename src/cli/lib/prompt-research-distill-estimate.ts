@@ -7,15 +7,13 @@ import { COMPARE_CONCURRENCY, COMPARE_MAX_ATTEMPTS } from '../../gap/compare.js'
 import { REPORT_ASPECTS_MAX_ATTEMPTS } from '../../gap/report-aspects.js'
 import { LLM_SDK_MAX_RETRIES, transcribeCostUsd } from '../../llm.js'
 import { EPISODE_CONCURRENCY } from '../../pipeline/deep-pipeline.js'
-import { CONSOLIDATOR_MAX_ATTEMPTS } from '../../sources/yt-transcript/consolidator.js'
-import { LENS_CONCURRENCY, LENS_MAX_ATTEMPTS } from '../../sources/yt-transcript/lens-extractors.js'
-import { SEGMENTER_MAX_ATTEMPTS } from '../../sources/yt-transcript/segmenter.js'
+import { METHOD_MIN_EPISODES, METHODS_MAX_ATTEMPTS } from '../../sources/yt-transcript/methods.js'
+import { TRAJECTORY_MAX_ATTEMPTS } from '../../sources/yt-transcript/trajectory.js'
 import { term } from './llm-run-term.js'
 
 // callsPerUnit 記各 stage 自己的業務重試上限（輸出不符 schema 才重試）；AI SDK 對網路錯誤與
 // 429 的 maxRetries 只反映在 httpMultiplier，不重複計入 calls（兩層相乘會雙重計算）。
 
-const LENS_COUNT = 6
 const HTTP_MULTIPLIER = LLM_SDK_MAX_RETRIES + 1
 /** YtSourceConfigSchema 的 count 預設值（types.ts）。 */
 const DEFAULT_COUNT = 5
@@ -33,14 +31,13 @@ function episodeCount(spec: SourceSpec): number {
 }
 
 function deepTerms(slug: string, count: number): { terms: LlmRunTerm[], peak: number } {
-  const perEpisode = SEGMENTER_MAX_ATTEMPTS + LENS_COUNT * LENS_MAX_ATTEMPTS
   return {
     terms: [
-      term(`${slug}（${count} 集，每集 segmenter + 6 lens 共 ${perEpisode} 次上限）`, count, perEpisode, HTTP_MULTIPLIER, 'segmenter.ts SEGMENTER_MAX_ATTEMPTS、lens-extractors.ts LENS_MAX_ATTEMPTS'),
-      term(`${slug} consolidator（每個 run 一次）`, 1, CONSOLIDATOR_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'consolidator.ts CONSOLIDATOR_MAX_ATTEMPTS'),
-      term(`${slug} distill（每個 run 一次）`, 1, DISTILL_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'build-digest.ts DISTILL_MAX_ATTEMPTS'),
+      term(`${slug} 抽軌跡（${count} 集，每集一次）`, count, TRAJECTORY_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'trajectory.ts TRAJECTORY_MAX_ATTEMPTS'),
+      // 歸納方法要至少兩集的軌跡，集數不夠時 runMethods 不呼叫 LLM。
+      ...(count >= METHOD_MIN_EPISODES ? [term(`${slug} 歸納方法（每個來源一次）`, 1, METHODS_MAX_ATTEMPTS, HTTP_MULTIPLIER, 'methods.ts METHODS_MAX_ATTEMPTS')] : []),
     ],
-    peak: Math.min(count, EPISODE_CONCURRENCY) * Math.min(LENS_COUNT, LENS_CONCURRENCY),
+    peak: Math.min(count, EPISODE_CONCURRENCY),
   }
 }
 
@@ -98,10 +95,11 @@ export function estimatePromptResearchDistill(specs: readonly SourceSpec[], podc
     script: 'distill',
     terms,
     peak,
-    peakBasis: `deep-pipeline.ts EPISODE_CONCURRENCY=${EPISODE_CONCURRENCY} × lens-extractors.ts LENS_CONCURRENCY=${LENS_CONCURRENCY} `
-      + '兩層巢狀並行；多個 source 之間序列跑，peak 取最大值不加總',
+    peakBasis: `deep-pipeline.ts EPISODE_CONCURRENCY=${EPISODE_CONCURRENCY}：同時抽軌跡的集數；歸納方法在抽完之後序列跑。`
+      + '多個 source 之間序列跑，peak 取最大值不加總',
     caveats: [
       'callsPerUnit 假設每個 stage 都重試到上限；任一 stage 重試到底仍失敗時整包 throw，實際呼叫只會更少。',
+      '有軌跡的集數不到兩集時不會呼叫歸納方法，實際更少。',
       '直播頁來源的 count 是設定上界，頁面集數不足時實際更少。',
       '不含抓字幕、watch 頁、skill markdown、RSS feed 與下載音檔這些非 LLM 網路請求。',
       '語音轉文字的段數依 feed 的片長與檔案大小估，實際由下載後的音檔決定。',

@@ -100,6 +100,11 @@ describe('summarizeSpend', () => {
     ])
   })
 
+  it('新流程的 run 以 trajectory.done 算集數，其他事件不算', () => {
+    const runLog = ['trajectory.done', 'trajectory.done', 'trajectory.done', 'methods.done', 'retry'].map(event => JSON.stringify({ event })).join('\n')
+    expect(summarizeSpend({ totalCostUsd: 0, calls: [] }, runLog).episodes).toBe(3)
+  })
+
   it('run-log.jsonl 有壞掉的行時丟錯並指出行號', () => {
     const usage = { totalCostUsd: 0, calls: [] }
     expect(() => summarizeSpend(usage, '{"event":"segmenter.done"}\n{"event":')).toThrow(/run-log.jsonl 第 2 行/)

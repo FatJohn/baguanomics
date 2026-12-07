@@ -43,6 +43,8 @@ function fakeDigest(slug: string): Digest {
     analystFrames: [{ id: 'frame-1', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
     analysisChecks: [],
     vocabulary: [],
+    trajectories: [],
+    methods: [],
     rawSourceRef: {},
   }
 }
@@ -82,10 +84,10 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     rmSync(outDir, { recursive: true, force: true })
   })
 
-  it('--playlist + --count=100（估算 1406 次超標）且沒有 --yes → exit(3)、dispatchSource 0 次', async () => {
+  it('--playlist + --count=300（估算 602 次超標）且沒有 --yes → exit(3)、dispatchSource 0 次', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
-    await expect(runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 100 }))).rejects.toThrow(FakeProcessExit)
+    await expect(runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 300 }))).rejects.toThrow(FakeProcessExit)
 
     expect(dispatchSourceMock).not.toHaveBeenCalled()
     expect(mergeDigestsMock).not.toHaveBeenCalled()
@@ -95,7 +97,7 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
     expect(errLines.some(l => l.includes('--count'))).toBe(true)
   })
 
-  it('--playlist + --count=5（估算 76 次、尖峰 9）沒有 --yes 也放行', async () => {
+  it('--playlist + --count=5（估算 12 次、尖峰 3）沒有 --yes 也放行', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
     await runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 5 }))
@@ -107,7 +109,7 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
   it('超標但帶 --yes → 放行，dispatchSource 收到規格檔禁用語的聯集', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
-    await runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 100, yes: true }))
+    await runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 300, yes: true }))
 
     expect(dispatchSourceMock).toHaveBeenCalledTimes(1)
     expect(mergeDigestsMock).toHaveBeenCalledTimes(1)
@@ -171,7 +173,7 @@ describe('prompt-research-distill：預算閘門擋在 dispatchSource 之前', (
   it('--dry-run 不受閘門管、也不呼叫 dispatchSource', async () => {
     const { runDistill } = await import('./prompt-research-distill.js')
 
-    await runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 100, dryRun: true }))
+    await runDistill(baseOpts(outDir, { playlist: PLAYLIST, count: 300, dryRun: true }))
 
     expect(dispatchSourceMock).not.toHaveBeenCalled()
   })

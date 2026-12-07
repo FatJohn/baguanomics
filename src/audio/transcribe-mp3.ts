@@ -8,7 +8,7 @@ import { splitMp3 } from './mp3-split.js'
 // @ai-sdk/google 把音檔 base64 inline 送出，請求上限 20 MB，base64 膨脹 4/3 倍後原始檔要低於 15 MB，再留一點給 JSON。
 export const TRANSCRIBE_CHUNK_LIMITS: Mp3SplitLimits = { maxSec: 30 * 60, maxBytes: 14_000_000 }
 
-// 逐字稿每行一個時間戳，格式與 YouTube 字幕相同，segmenter 與 filterTranscript 才讀得懂。
+// 逐字稿每行一個時間戳，格式與 YouTube 字幕相同，核對引句的 captionLines 才讀得懂。
 const LINE_BUCKET_SEC = 15
 const SENTENCE_END = /[。！？.!?]$/
 const ASCII_WORD = /[A-Z0-9]/i

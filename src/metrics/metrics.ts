@@ -127,7 +127,8 @@ export function summarizeSpend(usageJson: unknown, runLog: string): Spend {
       throw new Error(`run-log.jsonl 第 ${i + 1} 行不是合法的 JSON`)
     }
   })
-  const episodes = events.filter(e => e === 'segmenter.done').length
+  // 每集恰好一筆：新流程是 trajectory.done，改流程前的 run 是 segmenter.done。
+  const episodes = events.filter(e => e === 'trajectory.done' || e === 'segmenter.done').length
   return {
     totalCostUsd: usage.totalCostUsd,
     calls: usage.calls.length,
