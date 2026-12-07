@@ -3,7 +3,7 @@
 讀者：維護 suanomics prompt 的開發者
 型別：入口
 
-baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。素材來源與蒸餾產物見下方表格。它只寫自己的輸出目錄，不改 suanomics 的任何檔案；要不要把候選內容併進 suanomics，由人在項目總表上逐條決定。
+baguanomics 把財經素材蒸餾成可逐條審的項目，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。YouTube 與 podcast 的逐字稿蒸餾成講者的思路軌跡與跨集歸納的方法，只列在項目總表；skill markdown 與文字檔蒸餾成分析框架、用詞與紅線，同時排進候選 prompt。素材來源與輸出檔見下方表格。它只寫自己的輸出目錄，不改 suanomics 的任何檔案；要不要把項目併進 suanomics，由人在項目總表上逐條決定。
 
 ## 快速開始
 
@@ -22,7 +22,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 |---|---|
 | `- agent:`、`- frame-style:` | 決定研究素材怎麼排；`none` 的 agent 不產候選 |
 | `## 現行 prompt` 下每個 prompt 全文 | 候選 prompt 的起點，diff 的基準 |
-| `### 禁用語` | distill 的合規清單，也用來濾掉帶禁用語的框架與術語 |
+| `### 禁用語` | distill 的合規清單，也用來濾掉帶禁用語的框架、術語與方法 |
 | `### 抽象評價贅詞` | 有的話加一行禁止固定贅尾，且不把這些詞當術語推薦 |
 
 ## distill 的來源參數
@@ -37,7 +37,7 @@ baguanomics 把財經素材蒸餾成分析框架，再依 suanomics 的目標 pr
 
 五個參數一次只給一個（`--url` 可重複）。都不給或值只有空白（例如 `--url "$URL"` 而 `URL` 沒設定）時印出用法，給了兩個以上時另外印出收到的來源參數，都以 2 結束，不呼叫 LLM（含 `--dry-run`）。
 
-YouTube 與 podcast 來源走 segmenter、6 個 lens、consolidator、distill 四段；skill 與文字檔只走 distill。
+YouTube 與 podcast 來源走兩段：每集整份逐字稿抽思路軌跡，再從全部集數的軌跡歸納方法；skill 與文字檔只走 distill 一段。
 
 開跑前（含 `--dry-run`）會向 YouTube 逐支抓字幕，不呼叫 LLM；真跑時抓逐字稿會再抓一次。有影片沒有字幕時，真跑在任何 LLM 呼叫之前停下，並列出全部沒字幕的影片。加 `--skip-no-captions` 則跳過它們，估算也只算其餘影片。檢查時請求失敗（例如被限流）判斷不了有沒有字幕，一律停下，不會被跳過。
 
@@ -46,7 +46,8 @@ podcast 來源開跑前（含 `--dry-run`）只抓 feed 選集，不下載音檔
 ## 花費控制
 
 - 開跑前估算最壞呼叫數與尖峰並行，超過 500 次或尖峰超過 10 時要加 `--yes` 才跑。
-- 每次 LLM 呼叫記帳，累計達 `BAGUANOMICS_MAX_USD`（預設 1 美元）就在下一次呼叫前停下。檢查發生在送出前，已在並行中的呼叫（最多 9 個）仍會完成並計入，總額可能超過上限。
+- 估算以每段都重試到上限計。YouTube 與 podcast 來源每集抽軌跡 1 次、每個來源歸納方法 1 次，兩段的重試上限都是 2 次，N 集估 2N+2 次（十集 22 次）；只有一集時不歸納方法，估 2 次。skill 與文字檔每個來源 distill 1 次，重試上限 3 次，估 3 次。尖峰並行是同時抽軌跡的集數，上限 3。
+- 每次 LLM 呼叫記帳，累計達 `BAGUANOMICS_MAX_USD`（預設 3 美元）就在下一次呼叫前停下。以預設 model 蒸餾十集逐字稿約 1.2 美元（2026-12-07 實跑換算）。檢查發生在送出前，已在並行中的呼叫（最多 2 個）仍會完成並計入，總額可能超過上限。
 - 語音轉文字按音檔長度每分鐘 US$0.005 記進同一本帳；這段的花費送出前就知道，加上已花的會超過 `BAGUANOMICS_MAX_USD` 就不送。估算的呼叫數每段轉寫算一次，`--dry-run` 另印 `transcribe`：集數、分鐘數與 USD；feed 沒給片長的集數不計入分鐘數與 USD，數量記在 `episodesWithoutDuration`。轉寫估算本身就超過 `BAGUANOMICS_MAX_USD` 時，真跑在任何 LLM 呼叫之前停下。
 - 單價表標了長輸入加價的模型，單次輸入超過門檻時帳本整筆以加價後的單價記，寧可高估。
 - run 目錄的 `llm-usage.json` 記每次呼叫的 stage、token 與花費，失敗的 run 也會寫。
@@ -56,17 +57,21 @@ podcast 來源開跑前（含 `--dry-run`）只抓 feed 選集，不下載音檔
 
 | 路徑（相對 run 目錄） | 內容 |
 |---|---|
-| `per-source/<slug>.json` | 每個來源的 digest |
-| `<slug>-consolidated.md` | YouTube 與 podcast 來源的跨集彙整 |
-| `<slug>-dropped-frames.json` | YouTube 與 podcast 來源有框架因出處對不上被丟時才有：每次 distill 嘗試（含之後重試成功、被丟的框架不在最終輸出裡的那幾次，以 `attempt` 區分）被丟的框架名稱、模型回的原始出處值（`sourceRefs`）、被丟原因與本次的集數 id |
-| `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞與紅線；每條框架帶出處、講者引述的來源與「出處不明」標記 |
+| `per-source/<slug>.json` | 每個來源的 digest：YouTube 與 podcast 來源帶軌跡與方法，skill 與文字檔帶框架、用詞與紅線 |
+| `per-source/<slug>/transcripts/E<n>.txt` | YouTube 與 podcast 來源第 n 集送進模型的逐字稿全文，n 是這一集在本次 run 的序號，從 1 起 |
+| `per-source/<slug>/trajectories/E<n>.json` | 第 n 集的集數資訊（id、標題、網址、發布時間）與通過核對的軌跡；每條軌跡編號 `E<n>-T<條序>`，每一步有引句、秒數、在做什麼、為什麼從上一步跳過來 |
+| `per-source/<slug>/methods.json` | 這個來源跨集歸納出的方法，每條的依據指回軌跡編號與步驟；只有一集有軌跡時是空陣列 |
+| `per-source/<slug>/dropped.json` | 被丟掉的軌跡與方法：模型回的原始內容與每條被丟的原因；沒有被丟的也會寫出兩個空陣列 |
+| `merged-analyzer-prompt-draft.{md,json}` | 合併後的框架、用詞、紅線、方法與軌跡；每條框架帶出處、講者引述的來源與「出處不明」標記 |
 | `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
-| `run-log.jsonl` | YouTube 與 podcast 來源 segmenter、lens、consolidator 三段的事件紀錄（完成、重試、截斷） |
-| `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段，每條框架附出處連結 |
-| `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff |
-| `compiled/items.md` | 項目總表：每條框架（`F01`…）、用詞（`T01`…）與紅線（`R01`…）一行，列來源 slug、適用 agent，留空的決定欄；重跑 compile 會重產 |
-| `compiled/items/<編號>.md` | 單一項目的全文：框架含出處、whenToApply、description、questions；用詞含避免用詞與理由；紅線只給 synthesizer 樣式的 agent |
-| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數、出處不明的框架數（`unsourcedFrames`），與每個項目的編號、類型、來源、適用 agent、檔案（`items`） |
+| `run-log.jsonl` | YouTube 與 podcast 來源才有：抽軌跡與歸納方法兩段的事件紀錄（每集留下與丟掉的軌跡條數、方法條數、重試、沒有歸納方法的原因） |
+| `compiled/candidates/<agent>.<PROMPT>.txt` | 候選 prompt：現行全文加「研究素材補充」段，每條框架附出處連結；draft 沒有框架、用詞與紅線時與現行全文相同 |
+| `compiled/diffs/<agent>.<PROMPT>.diff` | 候選對現行 prompt 的 unified diff；候選與現行相同時是空檔 |
+| `compiled/items.md` | 項目總表：每條框架（`F01`…）、用詞（`T01`…）、紅線（`R01`…）、方法（`M01`…）與軌跡（`J01`…）一行，列來源 slug、適用 agent，留空的決定欄；重跑 compile 會重產 |
+| `compiled/items/<編號>.md` | 單一項目的全文：框架含出處、whenToApply、description、questions；用詞含避免用詞與理由；紅線只給 synthesizer 樣式的 agent；方法含 description、whenToUse 與每筆依據的影片連結；軌跡含逐步的時間戳連結、在做什麼、跳過來的理由與引句，引句含禁用語時多一行標註 |
+| `compiled/summary.json` | 跳過的 agent、每份候選的新增行數、被濾掉的框架數、出處不明的框架數（`unsourcedFrames`）、給人看的說明（`notes`），與每個項目的編號、類型、來源、適用 agent、檔案（`items`） |
+
+方法與軌跡只列在項目總表，不排進候選 prompt 與 diff。
 
 ## 缺口對照：pnpm gap
 

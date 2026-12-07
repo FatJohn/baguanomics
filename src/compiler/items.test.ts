@@ -170,3 +170,84 @@ describe('renderItemsTable', () => {
     expect(renderItemsTable([])).toContain('這次 compile 沒有產出任何項目')
   })
 })
+
+describe('buildItems：方法與軌跡', () => {
+  const url = 'https://www.youtube.com/watch?v=epA'
+  const trajectory = {
+    id: 'E1-T1',
+    episodeId: 'epA',
+    url,
+    publishedAt: null,
+    topic: '美元與流動性',
+    steps: [
+      { quote: '漲得太快', sec: 1082, move: '注意到異常', why: null },
+      { quote: '是不是缺錢', sec: 1170, move: '提出另一種解釋', why: '看好經濟說不通' },
+    ],
+  }
+  const source = { url, startSec: 1082, endSec: 1170, publishedAt: null }
+  const method = {
+    id: 'm1',
+    name: '列對立假說',
+    description: '先列另一種解釋，再找能區分的資料。',
+    whenToUse: '走勢與流行說法對不上時',
+    evidence: [{ trajectoryId: 'E1-T1', steps: [1, 2], source }, { trajectoryId: 'E2-T1', steps: [1], source: { ...source, url: 'https://www.youtube.com/watch?v=epB', startSec: 30, endSec: 30 } }],
+  }
+  const draft: MergedDraft = { ...structuredClone(baseDraft), trajectories: [{ id: 'E1-T1', sourceSlug: 'yt', trajectory }], methods: [{ id: 'm1', sourceSlug: 'yt', method }] }
+
+  it('方法與軌跡各一個項目，排在紅線之後，各有自己的編號前綴', () => {
+    const items = buildItems(twoAgents, draft)
+    expect(items.map(i => i.id)).toEqual(['F01', 'F02', 'T01', 'R01', 'M01', 'J01'])
+    expect(items.slice(4).map(i => [i.kind, i.title, i.sourceSlug, i.agents])).toEqual([
+      ['method', '列對立假說', 'yt', ['analyst-tier1', 'synthesizer']],
+      ['trajectory', 'E1-T1 美元與流動性', 'yt', ['analyst-tier1', 'synthesizer']],
+    ])
+  })
+
+  it('方法項目列描述、使用情況與每條依據軌跡的影片網址加秒數', () => {
+    const body = buildItems(twoAgents, draft).find(i => i.kind === 'method')?.body ?? ''
+    expect(body).toContain('description: 先列另一種解釋，再找能區分的資料。')
+    expect(body).toContain('whenToUse: 走勢與流行說法對不上時')
+    expect(body).toContain('E1-T1 第 1、2 步：https://www.youtube.com/watch?v=epA&t=1082s')
+    expect(body).toContain('E2-T1 第 1 步：https://www.youtube.com/watch?v=epB&t=30s')
+  })
+
+  it('軌跡項目按原順序列每一步，每步有引句與秒數連結', () => {
+    const body = buildItems(twoAgents, draft).find(i => i.kind === 'trajectory')?.body ?? ''
+    expect(body.split('\n')).toEqual([
+      `出處：${url}（發布時間不明）`,
+      '',
+      '1. [18:02](https://www.youtube.com/watch?v=epA&t=1082s) 注意到異常「漲得太快」',
+      '2. [19:30](https://www.youtube.com/watch?v=epA&t=1170s) 提出另一種解釋（看好經濟說不通）「是不是缺錢」',
+    ])
+  })
+
+  it('方法照各 agent 的禁用語過濾，每個 agent 都擋下的不出項目', () => {
+    const bad = structuredClone(draft)
+    const m = bad.methods[0]
+    if (m)
+      m.method.description = '這時候建議買'
+    expect(buildItems(twoAgents, bad).some(i => i.kind === 'method')).toBe(false)
+    const partial = buildItems([spec('analyst-tier1'), spec('synthesizer', { frameStyle: 'synthesizer', forbiddenPhrases: ['別的詞'] })], bad)
+    expect(partial.find(i => i.kind === 'method')?.agents).toEqual(['synthesizer'])
+  })
+
+  it('引句含禁用語的軌跡照出項目並標註，不含的不標', () => {
+    const quoted = structuredClone(draft)
+    const step = quoted.trajectories[0]?.trajectory.steps[1]
+    if (step)
+      step.quote = '我會建議買一點'
+    const item = buildItems(twoAgents, quoted).find(i => i.kind === 'trajectory')
+    expect(item?.agents).toEqual(['analyst-tier1', 'synthesizer'])
+    expect(item?.body).toContain('注意：引句含禁用語（建議買），是講者原話，不能原樣搬進 prompt。')
+    expect(buildItems(twoAgents, draft).find(i => i.kind === 'trajectory')?.body).not.toContain('注意：')
+  })
+
+  it('總表與項目檔寫出方法與軌跡的類型', () => {
+    const items = buildItems(twoAgents, draft)
+    const table = renderItemsTable(items)
+    expect(table).toContain('| [M01](items/M01.md) | 方法 | 列對立假說 | yt | analyst-tier1、synthesizer |  |')
+    expect(table).toContain('| [J01](items/J01.md) | 軌跡 | E1-T1 美元與流動性 | yt | analyst-tier1、synthesizer |  |')
+    expect(renderItemFile(items[4] ?? items[0] as never)).toContain('- 類型：方法')
+    expect(renderItemFile(items[5] ?? items[0] as never)).toContain('- 類型：軌跡')
+  })
+})

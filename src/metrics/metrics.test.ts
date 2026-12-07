@@ -30,6 +30,12 @@ function runCli(args: string[]): { status: number, stdout: string, stderr: strin
   }
 }
 
+const fiveKindTable = `${decidedTable.trimEnd()}
+| [M01](items/M01.md) | 方法 | 列對立假說 | adhoc-youtube | analyst-tier1 | 採用 |
+| [M02](items/M02.md) | 方法 | 歷史附反例 | adhoc-youtube | analyst-tier1 | 不採用 |
+| [J01](items/J01.md) | 軌跡 | E1-T1 美元與流動性 | adhoc-youtube | analyst-tier1 | 改寫後採用 |
+`
+
 describe('parseReviewTable', () => {
   it('每列取出編號、類型、決定與檔案行號；跳脫的 | 不切欄', () => {
     const rows = parseReviewTable(decidedTable)
@@ -53,9 +59,14 @@ describe('parseReviewTable', () => {
     expect(() => parseReviewTable(bad)).toThrow(/第 11 行（F03）.*「待定」/)
   })
 
-  it('類型欄不認得時丟錯並指出行號', () => {
+  it('類型欄不認得時丟錯並指出行號，訊息列出五種類型', () => {
     const bad = decidedTable.replace('| 用詞 | 風險貼水 |', '| 術語 | 風險貼水 |')
-    expect(() => parseReviewTable(bad)).toThrow(/第 12 行（T01）.*「術語」/)
+    expect(() => parseReviewTable(bad)).toThrow(/第 12 行（T01）.*「術語」不是框架／用詞／紅線／方法／軌跡/)
+  })
+
+  it('認得方法與軌跡兩種類型', () => {
+    const rows = parseReviewTable(fiveKindTable)
+    expect(rows.slice(-3).map(r => [r.id, r.kind, r.decision])).toEqual([['M01', 'method', '採用'], ['M02', 'method', '不採用'], ['J01', 'trajectory', '改寫後採用']])
   })
 
   it('compile 沒有產出項目時的總表當成 0 項', () => {
@@ -75,9 +86,18 @@ describe('summarizeAdoption', () => {
         frame: { adopted: 2, total: 3 },
         term: { adopted: 1, total: 2 },
         redFlag: { adopted: 0, total: 1 },
+        method: { adopted: 0, total: 0 },
+        trajectory: { adopted: 0, total: 0 },
       },
       total: { adopted: 3, total: 6 },
     })
+  })
+
+  it('方法與軌跡各自計數並計入合計', () => {
+    const a = summarizeAdoption(parseReviewTable(fiveKindTable))
+    expect(a.byKind.method).toEqual({ adopted: 1, total: 2 })
+    expect(a.byKind.trajectory).toEqual({ adopted: 1, total: 1 })
+    expect(a.total).toEqual({ adopted: 5, total: 9 })
   })
 
   it('有未決定的項目時列出編號', () => {
@@ -98,6 +118,11 @@ describe('summarizeSpend', () => {
       ['consolidator', 1, 0.03],
       ['distill', 1, 0.01],
     ])
+  })
+
+  it('新流程的 run 以 trajectory.done 算集數，其他事件不算', () => {
+    const runLog = ['trajectory.done', 'trajectory.done', 'trajectory.done', 'methods.done', 'retry'].map(event => JSON.stringify({ event })).join('\n')
+    expect(summarizeSpend({ totalCostUsd: 0, calls: [] }, runLog).episodes).toBe(3)
   })
 
   it('run-log.jsonl 有壞掉的行時丟錯並指出行號', () => {
@@ -134,6 +159,24 @@ describe('runMetrics', () => {
       '| consolidator | 1 | 0.0300 | 30% |',
       '| distill | 1 | 0.0100 | 10% |',
     ].join('\n'))
+  })
+
+  it('總表有方法與軌跡時採用率多列這兩類', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'metrics-five-'))
+    try {
+      const itemsPath = join(dir, 'items.md')
+      writeFileSync(itemsPath, fiveKindTable, 'utf8')
+      const { report } = await runMetrics({ runDir: RUN_DIR, itemsPath })
+      expect(report).toContain([
+        '| 紅線 | 0 | 1 | 0% |',
+        '| 方法 | 1 | 2 | 50% |',
+        '| 軌跡 | 1 | 1 | 100% |',
+        '| 合計 | 5 | 9 | 56% |',
+      ].join('\n'))
+    }
+    finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('有未決定的項目時只列編號、不輸出採用率，結束碼非 0', async () => {

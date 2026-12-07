@@ -28,16 +28,18 @@ export function compileCandidates(
       continue
     const block = buildResearchBlock(draft, spec)
     for (const prompt of spec.prompts) {
-      const candidate = `${prompt.text}\n\n${block.text}`
+      const candidate = block.empty ? prompt.text : `${prompt.text}\n\n${block.text}`
       out.push({
         agent: spec.agent,
         promptName: prompt.name,
         specPath: spec.path,
         candidate,
-        diff: unifiedDiff(prompt.text, candidate, {
-          from: `${spec.path}#${prompt.name}`,
-          to: `candidate/${spec.agent}.${prompt.name}.txt`,
-        }),
+        diff: block.empty
+          ? ''
+          : unifiedDiff(prompt.text, candidate, {
+              from: `${spec.path}#${prompt.name}`,
+              to: `candidate/${spec.agent}.${prompt.name}.txt`,
+            }),
         droppedFrames: block.droppedFrames,
         droppedTerms: block.droppedTerms,
         unsourcedFrames: block.unsourcedFrames,

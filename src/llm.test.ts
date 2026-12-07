@@ -2,7 +2,7 @@ import { NoObjectGeneratedError, NoOutputGeneratedError } from 'ai'
 import { MockLanguageModelV4 } from 'ai/test'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { callStructured, computeCostUsd, getLlmUsage, LlmOutputError, resetLlmUsage, resolveModel, totalCostUsd } from './llm.js'
+import { callStructured, computeCostUsd, getLlmUsage, LlmOutputError, maxUsd, resetLlmUsage, resolveModel, totalCostUsd } from './llm.js'
 
 const { generateTextMock } = vi.hoisted(() => ({ generateTextMock: vi.fn() }))
 
@@ -15,9 +15,14 @@ const schema = z.object({ ok: z.boolean() })
 const params = { stage: 's', system: 'sys', user: 'u', schema }
 
 describe('resolveModel', () => {
-  it('預設 claude-haiku-5-5，可由 BAGUANOMICS_MODEL 覆寫', () => {
-    expect(resolveModel({})).toBe('claude-haiku-5-5')
-    expect(resolveModel({ BAGUANOMICS_MODEL: 'claude-sonnet-5-5' })).toBe('claude-sonnet-5-5')
+  it('預設 claude-sonnet-5-5，可由 BAGUANOMICS_MODEL 覆寫', () => {
+    expect(resolveModel({})).toBe('claude-sonnet-5-5')
+    expect(resolveModel({ BAGUANOMICS_MODEL: 'claude-haiku-5-5' })).toBe('claude-haiku-5-5')
+  })
+
+  it('花費上限預設 3 美元，可由 BAGUANOMICS_MAX_USD 覆寫', () => {
+    expect(maxUsd({})).toBe(3)
+    expect(maxUsd({ BAGUANOMICS_MAX_USD: '0.5' })).toBe(0.5)
   })
 
   it('只改 BAGUANOMICS_MODEL 就能切到其他 provider 的 model', () => {
@@ -87,7 +92,7 @@ describe('callStructured', () => {
   it('回傳 output 並記帳', async () => {
     generateTextMock.mockResolvedValue({ output: { ok: true }, usage: { inputTokens: 1000, outputTokens: 100 } })
     await expect(callStructured(params)).resolves.toEqual({ ok: true })
-    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-haiku-5-5', inputTokens: 1000, outputTokens: 100, costUsd: expect.any(Number) }])
+    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-sonnet-5-5', inputTokens: 1000, outputTokens: 100, costUsd: expect.any(Number) }])
     expect(generateTextMock.mock.calls[0]?.[0]).toMatchObject({ system: 'sys', prompt: 'u', maxRetries: 2 })
   })
 
@@ -139,7 +144,7 @@ describe('callStructured', () => {
     const err = await callStructured(params).catch((e: unknown) => e)
     expect(err).toBeInstanceOf(LlmOutputError)
     expect((err as LlmOutputError).cause).toSatisfy(NoOutputGeneratedError.isInstance)
-    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-haiku-5-5', inputTokens: 1000, outputTokens: 16000, costUsd: expect.any(Number) }])
+    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-sonnet-5-5', inputTokens: 1000, outputTokens: 16000, costUsd: expect.any(Number) }])
     expect(totalCostUsd()).toBeGreaterThan(before)
   })
 
@@ -152,7 +157,7 @@ describe('callStructured', () => {
       finishReason: 'stop',
     }))
     await expect(callStructured(params)).rejects.toBeInstanceOf(LlmOutputError)
-    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-haiku-5-5', inputTokens: 0, outputTokens: 0, costUsd: 0 }])
+    expect(getLlmUsage()).toEqual([{ stage: 's', model: 'claude-sonnet-5-5', inputTokens: 0, outputTokens: 0, costUsd: 0 }])
   })
 
   it('haiku 輸入超過 100K token 時改用 5 倍單價估算', () => {

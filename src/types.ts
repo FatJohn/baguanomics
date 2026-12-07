@@ -58,7 +58,7 @@ export type CustomSourceConfig = z.infer<typeof CustomSourceConfigSchema>
 // --- Digest ---
 
 // 逐字稿的出處是影片網址加起訖秒數與發布時間（null＝不明）；skill markdown 是檔案網址、文字檔只有檔名，不帶秒數與發布時間。
-const FrameSourceSchema = z.object({
+export const FrameSourceSchema = z.object({
   url: z.string().min(1),
   startSec: z.number().int().nonnegative().optional(),
   endSec: z.number().int().nonnegative().optional(),
@@ -99,6 +99,39 @@ const RedFlagItemSchema = z.object({
   rule: z.string().min(1),
 })
 
+// 思路軌跡：講者談一個題目時實際走過的步驟，按原順序。quote 是逐字稿原話，sec 是它所在的秒數；
+// why 是從上一步跳到這一步的理由，第一步沒有上一步所以是 null。
+const TrajectoryStepSchema = z.object({
+  quote: z.string().min(1),
+  sec: z.number().int().nonnegative(),
+  move: z.string().min(1),
+  why: z.string().min(1).nullable(),
+})
+
+export const TrajectorySchema = z.object({
+  id: z.string().min(1),
+  episodeId: z.string().min(1),
+  url: z.string().min(1),
+  publishedAt: z.string().datetime().nullable(),
+  topic: z.string().min(1),
+  steps: z.array(TrajectoryStepSchema).min(2),
+})
+export type Trajectory = z.infer<typeof TrajectorySchema>
+
+// 方法：從多集軌跡歸納出的轉折習慣。evidence 指回軌跡的哪幾步（steps 從 1 起），source 是那幾步的影片位置。
+export const MethodSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  description: z.string().min(1),
+  whenToUse: z.string().min(1),
+  evidence: z.array(z.object({
+    trajectoryId: z.string().min(1),
+    steps: z.array(z.number().int().positive()).min(1),
+    source: FrameSourceSchema,
+  })).min(2),
+})
+export type Method = z.infer<typeof MethodSchema>
+
 const ComplianceSchema = z.object({
   redFlags: z.array(RedFlagItemSchema).default([]),
   suggestedDisclaimer: z.string().nullish().transform(v => v ?? undefined),
@@ -110,15 +143,23 @@ const RawSourceRefSchema = z.object({
   commitSha: z.string().nullish().transform(v => v ?? undefined).optional(),
 })
 
+// 逐字稿來源產軌跡與方法、不產框架；skill markdown 與文字檔來源只產框架，一條都沒有就是蒸餾失敗。
+const TRANSCRIPT_KINDS: readonly SourceKind[] = ['yt-transcript', 'podcast-rss']
+
 export const DigestSchema = z.object({
   sourceSlug: z.string().min(1),
   sourceKind: SourceKindSchema,
   generatedAt: z.string().datetime(),
-  analystFrames: z.array(AnalystFrameSchema).min(1),
+  analystFrames: z.array(AnalystFrameSchema),
   analysisChecks: z.array(AnalysisCheckSchema).default([]),
   vocabulary: z.array(VocabularyItemSchema).default([]),
   compliance: ComplianceSchema.optional(),
+  trajectories: z.array(TrajectorySchema).default([]),
+  methods: z.array(MethodSchema).default([]),
   rawSourceRef: RawSourceRefSchema,
+}).refine(d => d.analystFrames.length > 0 || TRANSCRIPT_KINDS.includes(d.sourceKind), {
+  message: 'skill-markdown 與 custom-text 來源至少要有一條框架',
+  path: ['analystFrames'],
 })
 export type Digest = z.infer<typeof DigestSchema>
 export type AnalystFrame = z.infer<typeof AnalystFrameSchema>
@@ -160,6 +201,9 @@ export const MergedDraftSchema = z.object({
   })),
   vocabulary: z.array(VocabItemSchema),
   redFlags: z.array(RedFlagDraftItemSchema),
+  // 舊 run 的 draft 沒有這兩欄，補空陣列才能照樣 compile。
+  trajectories: z.array(z.object({ id: z.string().min(1), sourceSlug: z.string(), trajectory: TrajectorySchema })).default([]),
+  methods: z.array(z.object({ id: z.string().min(1), sourceSlug: z.string(), method: MethodSchema })).default([]),
   rawSourceRefs: z.array(z.object({
     sourceSlug: z.string(),
     ref: z.object({

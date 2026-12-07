@@ -31,9 +31,9 @@ commit message 用英文、Conventional Commits 格式，由 husky 的 commit-ms
 - 標題或內文要含 `[STRUCTURAL]` 或 `[BEHAVIORAL]`。
 
 ```text
-refactor: name lens item limits in one constant [STRUCTURAL]
+refactor: extract caption quote window helpers [STRUCTURAL]
 
-fix: truncate lens items beyond the schema limit [BEHAVIORAL]
+fix: drop trajectories whose quote is not in the transcript [BEHAVIORAL]
 ```
 
 pre-commit hook 跑 gitleaks 擋金鑰，要先裝好 gitleaks（macOS：`brew install gitleaks`）。兩個 hook 擋下時修正內容再 commit，不用 `--no-verify`。

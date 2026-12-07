@@ -7,6 +7,8 @@ import process from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { transcribeCostUsd } from '../llm.js'
+import { METHODS_MAX_ATTEMPTS } from '../sources/yt-transcript/methods.js'
+import { TRAJECTORY_MAX_ATTEMPTS } from '../sources/yt-transcript/trajectory.js'
 import { resolveDistillSpecs } from './prompt-research-distill.js'
 
 const HERE = dirname(fileURLToPath(import.meta.url))
@@ -32,6 +34,8 @@ function fakeDigest(slug: string): Digest {
     analystFrames: [{ id: 'f', name: 'n', description: 'd', whenToApply: 'w', questions: ['q'], sources: [{ url: 'https://example.com' }], citedSource: null, unsourcedClaim: false }],
     analysisChecks: [],
     vocabulary: [],
+    trajectories: [],
+    methods: [],
     rawSourceRef: {},
   }
 }
@@ -72,7 +76,7 @@ describe('prompt-research-distill：--rss', () => {
 
     const out = JSON.parse(String(logSpy.mock.calls[0]?.[0])) as Record<string, unknown>
     // 最新兩集 1:23:45 與 45:30，每段上限 30 分鐘 → 3 + 2 段；其餘同 YouTube 兩集：2 × 14 + 3 + 3。
-    expect(out.estimated_calls).toBe(5 + 2 * 14 + 6)
+    expect(out.estimated_calls).toBe(5 + 2 * TRAJECTORY_MAX_ATTEMPTS + METHODS_MAX_ATTEMPTS)
     expect(out.transcribe).toEqual({ episodes: 2, minutes: (5025 + 2730) / 60, usd: transcribeCostUsd(5025 + 2730), episodesWithoutDuration: 0 })
     expect(fetchMock).toHaveBeenCalledWith(FEED, expect.anything())
     expect(dispatchSourceMock).not.toHaveBeenCalled()

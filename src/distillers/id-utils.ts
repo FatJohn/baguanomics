@@ -19,3 +19,7 @@ export function hashVocabId(preferred: string): string {
 export function hashRedFlagId(rule: string): string {
   return sha1Short(normalize(rule))
 }
+
+export function hashMethodId(name: string, whenToUse: string): string {
+  return sha1Short(`method::${normalize(name)}::${normalize(whenToUse)}`)
+}

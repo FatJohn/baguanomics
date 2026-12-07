@@ -7,7 +7,7 @@ export const DigestResponseSchema = z.object({
     description: z.string(),
     whenToApply: z.string(),
     questions: z.array(z.string()),
-    // 只有逐字稿來源會填；episodeId 由程式換成影片網址，light 路徑的出處由程式從 rawSourceRef 補。
+    // skill-to-digest 的 prompt 要模型一律回空陣列；程式不讀，出處由 rawSourceRef 補。留著是不改送給模型的回應形狀。
     sourceRefs: z.array(z.object({ episodeId: z.string(), startSec: z.number().int(), endSec: z.number().int() })),
     citedSource: z.string().nullable(),
     unsourcedClaim: z.boolean(),

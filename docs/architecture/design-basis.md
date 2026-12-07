@@ -7,7 +7,7 @@
 
 ## 目標與讀者
 
-baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分析框架、用詞與紅線，再對照 suanomics 各 agent 的現行 prompt 產出候選 prompt 與 diff。使用者是維護 suanomics prompt 的人，由他手動從命令列執行。
+baguanomics 是 suanomics 的 prompt 研究工具：把逐字稿蒸餾成講者的思路軌跡與方法，把 skill markdown 與文字檔蒸餾成分析框架、用詞與紅線，再對照 suanomics 各 agent 的現行 prompt 產出項目總表、候選 prompt 與 diff。使用者是維護 suanomics prompt 的人，由他手動從命令列執行。
 
 四個設計約束決定了後面的選擇：
 
@@ -15,7 +15,7 @@ baguanomics 是 suanomics 的 prompt 研究工具：把財經素材蒸餾成分�
 |---|---|
 | 介面是檔案 | 與 suanomics 之間沒有 package 依賴；輸入是 suanomics 產生的規格檔，輸出是本 repo 自己目錄下的候選與 diff |
 | 人決定併入 | 工具只產候選，不改 suanomics；要不要採用由人在項目總表上逐條決定 |
-| 合規 | 投信投顧法禁用語來自規格檔；沒有禁用語清單時 distill 與 gap 拒絕執行，帶禁用語的框架與術語不進候選 |
+| 合規 | 投信投顧法禁用語來自規格檔；沒有禁用語清單時 distill 與 gap 拒絕執行，帶禁用語的框架、術語與方法不進候選與項目 |
 | 花費 | 開跑前估算呼叫數與尖峰並行，執行中累計花費達上限就停 |
 
 拆成獨立 repo 的理由見 suanomics 的 [Prompt 研究工具拆成獨立 repo，介面是檔案](https://github.com/FatJohn/suanomics/blob/main/docs/adr/0008-split-prompt-research.md)。
@@ -29,7 +29,7 @@ flowchart LR
   SRC["素材<br/>YouTube 逐字稿、podcast 音檔、skill markdown、本機文字檔"] --> D["pnpm distill"]
   SPEC["suanomics 規格檔<br/>docs/prompt-specs/agents/*.md"] -->|禁用語| D
   D -->|AI SDK| LLM["LLM provider"]
-  D --> RUN["run 目錄<br/>per-source digest、merged draft、llm-usage.json"]
+  D --> RUN["run 目錄<br/>per-source digest、逐字稿、軌跡、方法、merged draft、llm-usage.json"]
   RUN --> C["pnpm compile"]
   RUN -->|llm-usage.json、run-log.jsonl| M["pnpm metrics"]
   SPEC -->|現行 prompt、frame-style、禁用語、贅詞| C
@@ -50,11 +50,11 @@ flowchart LR
 | distill CLI | 解析來源參數、讀規格檔的禁用語、估算並把關花費、逐一蒸餾來源、合併、寫 run 目錄 | `src/cli/prompt-research-distill.ts` |
 | 來源 | 依來源類型取得素材並分派到對應的蒸餾路徑 | `src/sources/` |
 | 音檔 | 下載 podcast 音檔、在 MP3 frame 邊界切段、逐段轉寫後拼回帶時間戳的逐字稿 | `src/audio/` |
-| deep pipeline | 逐字稿的四段處理，見〈蒸餾流程〉 | `src/pipeline/`、`src/sources/yt-transcript/` |
-| distiller | 把素材或彙整稿交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上、框架出處的網址由程式對照，不讓 LLM 產生 | `src/distillers/` |
-| merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源 | `src/merger.ts` |
+| deep pipeline | 逐字稿的兩段處理：抽思路軌跡、歸納方法，見〈蒸餾流程〉 | `src/pipeline/`、`src/sources/yt-transcript/` |
+| distiller | 把 skill markdown 或文字檔的全文交給 LLM，取回符合 `DigestSchema` 的 digest；`id` 由內容雜湊補上、框架出處由程式填，不讓 LLM 產生 | `src/distillers/` |
+| merger | 多個 digest 合併成一份 draft：`whenToApply` 相近的框架歸成一組，用詞與紅線保留來源，方法與軌跡照原樣帶上來源 | `src/merger.ts` |
 | 規格檔解析 | 讀 suanomics 規格檔的基本資料、現行 prompt、禁用語與贅詞 | `src/spec/` |
-| compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
+| compile CLI | 規格檔乘上 draft，產出逐條項目與總表，以及每個 prompt 的候選與 unified diff；方法與軌跡只出項目，不排進候選；不呼叫 LLM | `src/cli/prompt-research-compile.ts`、`src/compiler/` |
 | metrics CLI | 從填好決定欄的項目總表算採用率，從 `llm-usage.json` 與 `run-log.jsonl` 算花費，只印到 stdout；不呼叫 LLM、不寫檔 | `src/cli/prompt-research-metrics.ts`、`src/metrics/` |
 | gap CLI | 讀報告日的講義全文與當天節目的逐字稿，LLM 把報告拆成面向、逐支影片比對，寫出落差清單；報告頁或字幕取不到時在呼叫 LLM 前停下 | `src/cli/gap-diff.ts`、`src/gap/` |
 | LLM 呼叫層 | 僅有的兩個 LLM 入口、記帳與花費上限 | `src/llm.ts` |
@@ -76,44 +76,61 @@ flowchart LR
 
 報告頁的結構由 suanomics 網站決定，解析器只認講義正文的段落：重點、導讀、各篇詳解與正反觀點，不收詞條解釋、出處與線索。有的報告日沒有正反觀點段，缺這一段照樣解析；重點、導讀或詳解缺任一段就丟錯。網站對沒有報告的日期（非交易日、尚未發布）回首頁，頁面的 canonical 網址不是該日就丟錯，不拿日期最晚的一份充數；詞條結構認不出也丟錯。
 
-合規檢查用的禁用語清單、抽象評價贅詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。consolidator 與兩個 distiller 的 prompt 文字裡寫了幾個禁用詞當改寫範例（consolidator 另有一張「禁用詞→建議替代詞」對照），那是給模型的示範，掃描與過濾只用規格檔的清單。
+合規檢查用的禁用語清單、抽象評價贅詞與 agent 清單都是規格檔的內容，本 repo 的 `src/` 不存副本；測試用的樣本在 `src/__fixtures__/`。`src/distillers/skill-to-digest.ts` 的 prompt 文字裡舉了「建議買／賣／持有」當例子，那是給模型的示範，掃描與過濾只用規格檔的清單。
 
 ## 蒸餾流程
 
-來源分兩條路徑，由 `SourceSpec` 的 `pipeline` 欄位決定。
+來源分兩條路徑，由 `SourceSpec` 的 `pipeline` 欄位決定，兩條路徑的產出不重疊。
 
-| 路徑 | 來源類型 | 流程 |
-|---|---|---|
-| deep | `yt-transcript`、`podcast-rss` | 每集先過 segmenter 與 6 個 lens，全部集數交給 consolidator 寫成一份彙整稿，再 distill 成 digest |
-| light | `skill-markdown`、`custom-text` | 素材全文直接 distill 成 digest |
+| 路徑 | 來源類型 | 流程 | 產出 |
+|---|---|---|---|
+| deep | `yt-transcript`、`podcast-rss` | 每集整份逐字稿抽思路軌跡，全部集數的軌跡再歸納成方法 | 軌跡、方法 |
+| light | `skill-markdown`、`custom-text` | 素材全文直接 distill 成 digest | 框架、用詞、紅線 |
 
-podcast 來源先逐集下載音檔、轉成逐字稿，再進同一條 deep 路徑。音檔切成每段 30 分鐘、14 MB 以下：開逐字時間戳時單次轉寫上限 30 分鐘，`@ai-sdk/google` 把音檔 base64 內嵌在請求裡，請求上限 20 MB。切段只認 MP3，不靠 ffmpeg；每行逐字稿標時間戳，格式與 YouTube 字幕相同，segmenter 與 lens 讀秒數的方式不必分來源。
+podcast 來源先逐集下載音檔、轉成逐字稿，再進同一條 deep 路徑。音檔切成每段 30 分鐘、14 MB 以下：開逐字時間戳時單次轉寫上限 30 分鐘，`@ai-sdk/google` 把音檔 base64 內嵌在請求裡，請求上限 20 MB。切段只認 MP3，不靠 ffmpeg；每行逐字稿標時間戳，格式與 YouTube 字幕相同，抽軌跡與核對引句讀秒數的方式不必分來源。
 
-deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯誤與 429 另由 AI SDK 重試：
+deep 路徑的兩段各自有輸出不符 schema 時的重試上限，網路錯誤與 429 另由 AI SDK 重試：
 
 | 段 | 做什麼 | 重試上限 | 並行 |
 |---|---|---|---|
-| segmenter | 把逐字稿分段標主題；`filterTranscript` 依結果去掉笑話、廣告、閒聊段落再往下送，省 token | `SEGMENTER_MAX_ATTEMPTS` | 同時處理的集數上限 `EPISODE_CONCURRENCY` |
-| lens | 6 個 lens 各抽一類內容：事件、引用來源、實體、推理鏈、影響、分析框架；條數超過 `LENS_ITEM_LIMITS` 的部分截掉並記 `lens.truncated` | `LENS_MAX_ATTEMPTS` | 每集同時的 lens 數上限 `LENS_CONCURRENCY` |
-| consolidator | 把各集的 lens 結果寫成一份跨集彙整稿，並做合規掃描 | `CONSOLIDATOR_MAX_ATTEMPTS` | 每個來源一次 |
-| distill | 從彙整稿取出 digest | `DISTILL_MAX_ATTEMPTS` | 每個來源一次 |
+| 抽軌跡（stage `trajectory`） | 讀一集的完整逐字稿，列出講者談每個題目時實際走過的步驟；每一步有原話引句、秒數、這一步在做什麼、為什麼從上一步跳過來。程式逐條核對，不合的整條丟掉 | `TRAJECTORY_MAX_ATTEMPTS` | 同時處理的集數上限 `EPISODE_CONCURRENCY` |
+| 歸納方法（stage `methods`） | 讀這個來源全部集數的軌跡，歸納講者在不同題目上反覆出現的轉折習慣；每條方法的依據指回軌跡編號與步驟。程式逐條核對，不合的整條丟掉 | `METHODS_MAX_ATTEMPTS` | 每個來源一次；有軌跡的集數不到 `METHOD_MIN_EPISODES` 時不呼叫 LLM |
 
-一次 distill 只跑一個來源；尖峰並行是 `EPISODE_CONCURRENCY` 乘 `LENS_CONCURRENCY`。segmenter、lens、consolidator 三段的完成、重試與截斷事件寫進 run 目錄的 `run-log.jsonl`；distill 段不寫事件。
+一次 distill 只跑一個來源；尖峰並行是同時抽軌跡的集數，上限 `EPISODE_CONCURRENCY`。兩段的完成、重試與略過事件寫進 run 目錄的 `run-log.jsonl`。送進模型的逐字稿、每集的軌跡、方法與被丟的紀錄都寫在 run 目錄的 `per-source/<slug>/`，每集抽完就寫，後面的集數或歸納方法失敗時已付費的結果還在。light 路徑的 distill 段不寫事件。
 
-## 框架出處
+### 軌跡與方法為什麼這樣設計
 
-每條框架帶出處（`sources`），審候選的人點回素材確認框架有沒有忠實反映原話。逐字稿的出處是影片網址加起訖秒數與發布日；podcast 是集數頁網址（feed 沒給時用音檔網址）加起訖秒數與 feed 的 `pubDate`；skill markdown 是檔案網址，文字檔只寫檔名，都不帶秒數與發布日。文字檔不寫絕對路徑或相對於執行目錄的路徑：前者帶出家目錄與使用者名稱，後者在檔案位於執行目錄外時一樣會，且換個目錄跑就變；代價是不同目錄的同名檔分不出來，要靠審的人自己記得用了哪個檔。發布日讀影片頁的 `datePublished`，讀不到時出處標「發布時間不明」，不填執行當下的時間。直播頁只有「3 天前」這類相對時間，週、月、年前換算出來的日期誤差太大，只拿來排發布先後、決定 `--count` 選哪幾集，不當發布日。
+要蒸餾的是講者怎麼想：從一個念頭走到下一個念頭的順序與理由。題目專屬的檢查清單換一個題目就用不上，講者跨題目的聯想才是 prompt 缺的東西。下表每一列是一個為此做的選擇。
 
-| 段 | 做什麼 |
+| 選擇 | 理由 |
 |---|---|
-| lens | `analyst_frames` 每條招式帶 `segmentRef`（transcript 時間段）與 `citedSource`（講者說數字引述誰）；`events` 每個事件也帶 `segmentRef` |
-| consolidator | 每條 Frame 寫「數字來源」（引述對象、「出處不明」或「無」）；不寫秒數，四位數秒數會被合規掃描當成股號 |
-| distill | 彙整稿後附上出處索引，先列各集的招式、再列各集的事件；模型從索引挑出每條 frame 依據的招式，沒有對應招式的改挑依據的事件，多集合併的每一集都列；程式只認本次的集數並換成影片網址。列事件是因為招式 lens 單集最多 8 條，彙整稿卻要寫 10–15 條框架，多出來的框架在只有招式的索引裡挑不到出處 |
-| 對不上的出處 | 不屬於本次集數、起訖顛倒或起點超過已知片長的出處丟掉；一條框架一個出處都不剩就丟掉那條，stderr 記條數，run 目錄的 `<slug>-dropped-frames.json` 記每條的原始出處值與原因；全部丟光才整份 digest 重試 |
-| 引用來源是分組類型 | `citedSource` 是 `cited_sources` lens 的來源類型代碼（gov、academic、media、corporate、market_data、other），或代碼後接中文（例如「gov類政策文件」）時，程式清掉引用來源、改標出處不明。彙整稿的〈Cited Sources〉依這些類型分組，模型曾把分組標籤當成來源名稱；類型代碼取自本 repo 的 lens schema，真名裡剛好含這些字（MediaTek、Corporate Finance Institute）照留 |
-| compile | 候選每條框架列「出處：」（影片網址帶 `t` 參數）與「數字來源：」；出處不明的條數記在 `summary.json` 的 `unsourcedFrames` |
+| 抽軌跡吃整集逐字稿，不先切段、不濾閒聊 | 一條軌跡常橫跨好幾個時間段，聯想的那幾步也常落在看似閒聊的地方；先切再抽，跨段的轉折會斷開，被濾掉的那幾步就消失 |
+| 軌跡與方法不設條數與字數下限，整集沒有就回空陣列 | 下限會逼模型補寫講者沒走過的步驟；沒有清楚轉折的段落不抽，比湊數的軌跡有用 |
+| 軌跡每一步的引句由程式核對 | 引句要在模型給的秒數前 30 秒到後 90 秒的逐字稿裡找得到（忽略空白與標點），且不超過 30 字；任一步對不上就整條丟掉，不修補也不為此重試。模型編的步驟一旦留下，會成為方法的依據 |
+| 方法從軌跡歸納，不直接從逐字稿抽 | 方法是講者反覆出現的轉折習慣，要有多條軌跡才看得出來；直接抽得到的是模型對「好方法」的想像 |
+| 方法的依據要涵蓋至少兩集，由程式核對 | 只在一集出現的做法分不出是講者的習慣還是那個題目的特例；依據指到不存在的軌跡或步驟、或涵蓋不到兩集，整條丟掉 |
+| 方法的文字不得含數字 | 方法要換一個題目也用得上，數字、年份與點位屬於軌跡的引句；程式擋半形與全形數字，單一標的的名稱只靠 prompt 要求 |
+| 軌跡編號是 `E<集序>-T<條序>` | 歸納方法時模型要照抄編號，短編號比影片 id 不容易抄錯 |
+| 被丟的軌跡與方法留原始內容與原因 | 事後才查得出是模型編的、秒數偏了，還是核對條件太嚴 |
+| 方法與軌跡只進項目總表，不進候選 prompt | 規格檔的 frame-style 只規定框架、用詞與紅線怎麼排，沒有放方法與軌跡的位置；怎麼寫進 prompt 由人逐條決定 |
 
-`unsourcedClaim` 是框架含具體數字或「歷史經驗」類說法、而素材沒講來源；判斷由模型做，不上網查證數字。沒有 `sources` 的 merged draft 讀不進 compile，這個欄位加上之前的 run 目錄要重跑 distill 才能編譯。
+逐字稿來源的 digest 沒有框架、用詞與紅線，所以只有逐字稿來源的 run，候選 prompt 與現行 prompt 相同、diff 是空檔。
+
+## 出處
+
+每個項目都要能點回素材，讓審的人確認它有沒有忠實反映原話。出處的網址由程式填，不讓模型產生。
+
+| 項目 | 出處 |
+|---|---|
+| 軌跡 | 影片網址（podcast 是集數頁網址，feed 沒給時用音檔網址）與發布日；每一步另有帶 `t` 參數、跳到該秒數的連結 |
+| 方法 | 每筆依據一個連結，指向那條軌跡被引用的步驟所在的起訖秒數 |
+| 框架 | skill markdown 是檔案網址，文字檔只寫檔名，都不帶秒數與發布日；整份來源共用一個出處 |
+
+文字檔不寫絕對路徑或相對於執行目錄的路徑：前者帶出家目錄與使用者名稱，後者在檔案位於執行目錄外時一樣會，且換個目錄跑就變；代價是不同目錄的同名檔分不出來，要靠審的人自己記得用了哪個檔。發布日讀影片頁的 `datePublished`，podcast 讀 feed 的 `pubDate`，讀不到時出處標「發布時間不明」，不填執行當下的時間。直播頁只有「3 天前」這類相對時間，週、月、年前換算出來的日期誤差太大，只拿來排發布先後、決定 `--count` 選哪幾集，不當發布日。
+
+框架另帶「數字來源」：`citedSource` 是素材說數字引述誰，`unsourcedClaim` 是框架含具體數字或「歷史經驗」類說法、而素材沒講來源；判斷由模型做，不上網查證數字。模型把來源類型代碼（gov、academic、media、corporate、market_data、other，或代碼後接中文，例如「gov類政策文件」）填成引用來源時，程式清掉引用來源、改標出處不明；真名裡剛好含這些字（MediaTek、Corporate Finance Institute）照留。compile 在每條框架列「出處：」與「數字來源：」，出處不明的條數記在 `summary.json` 的 `unsourcedFrames`。
+
+沒有 `sources` 的 merged draft 讀不進 compile，要重跑 distill 才能編譯；沒有方法與軌跡欄位的 merged draft 照樣能編譯，當成兩者都是空的。
 
 ## 缺口對照
 
@@ -128,15 +145,16 @@ deep 路徑的四段各自有輸出不符 schema 時的重試上限，網路錯�
 
 ## 合規
 
-禁用語的檢查分三處，各擋不同的東西：
+禁用語的檢查分四處，各擋不同的東西：
 
 | 位置 | 做法 |
 |---|---|
 | distill 開頭 | 各規格檔的禁用語取聯集；聯集為空就丟錯，不在沒有合規清單的情況下跑 |
-| consolidator | 彙整稿命中禁用語或「個股加方向詞」組合時，下一次嘗試只要求改寫命中的句子，不整份重寫；重試用完仍命中就失敗 |
-| compile | 帶禁用語或個股方向組合的框架與術語整條丟掉，丟掉的數量記在 `summary.json`；規格檔列為抽象評價贅詞的詞不當術語推薦。框架與用詞項目的適用 agent 只列沒擋下它的 agent，每個 agent 都擋下的不出項目 |
+| 抽軌跡 | 軌跡的題目、每一步的「在做什麼」與「為什麼跳過來」是模型寫的文字，命中禁用語或「個股加方向詞」組合就整條丟掉 |
+| 歸納方法 | 方法的名稱、描述與使用時機命中禁用語或「個股加方向詞」組合就整條丟掉 |
+| compile | 帶禁用語或個股方向組合的框架與術語整條丟掉，丟掉的數量記在 `summary.json`；規格檔列為抽象評價贅詞的詞不當術語推薦。框架、用詞與方法項目的適用 agent 只列沒擋下它的 agent，每個 agent 都擋下的不出項目 |
 
-lens 層不做合規檢查：lens 忠實抽取講者原話，改寫成中性敘述是 consolidator 的工作。紅線（redFlags）本身是「不得這樣寫」的規則，會引用禁用語，所以 compile 不過濾它。
+軌跡的引句是講者原話，不做合規檢查，也不改寫：改了就對不回逐字稿。引句含禁用語的軌跡照常出項目，compile 在項目檔標出命中的禁用語，提醒審的人不能原樣搬進 prompt。紅線（redFlags）本身是「不得這樣寫」的規則，會引用禁用語，所以 compile 不過濾它。
 
 含走向暗示的框架（預告價格轉折或後續路徑，例如「可能已有見頂風險」）不擋也不標記，照常進候選與項目。蒸餾的產物是給 suanomics 的 prompt 素材，不是給讀者的報告；暗示漲跌的結論句能不能寫進報告，屬於 suanomics 產報告那一層的合規範圍。規格檔仍帶 `### 走向暗示詞` 段時，解析器略過不讀，所以 suanomics 留不留這一段都不影響本工具。
 

@@ -11,8 +11,10 @@ import { generateText, NoObjectGeneratedError, NoOutputGeneratedError, Output, t
  * 超過上限就在打 API 之前擋下。
  */
 
-const DEFAULT_MODEL = 'claude-haiku-5-5'
-const DEFAULT_MAX_USD = 1
+// 抽軌跡要整集逐字稿一次讀完並跟住一段長討論；claude-haiku-5-5 在同一集會漏掉後段的轉折（#66 的真跑紀錄）。
+const DEFAULT_MODEL = 'claude-sonnet-5-5'
+// 十集逐字稿以預設 model 跑一次約 1.2 美元（#66 的真跑紀錄換算），3 美元涵蓋一般的一次 run 加部分重試。
+const DEFAULT_MAX_USD = 3
 // Haiku／Sonnet 5.5 預設開 adaptive thinking，thinking token 也算在 max_tokens 內，上限太低會截斷輸出。
 const DEFAULT_MAX_OUTPUT_TOKENS = 16_000
 /** 網路錯誤與 429 由 AI SDK 自己重試的次數；預算估算用它算 HTTP 最壞值。 */

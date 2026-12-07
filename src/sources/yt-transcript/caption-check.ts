@@ -126,7 +126,7 @@ const EMPTY_SOURCE_REASON = '選集後沒有可蒸餾的集數'
 
 /**
  * checkCaptions 對每個 YouTube 來源的每支影片都回一筆，沒有任何一筆就是 0 集；
- * 這種來源若照跑，consolidator 與 distill 仍會各呼叫一次 LLM。
+ * 這種來源沒有東西可蒸餾，開跑前先分出來，不留到 deep pipeline 才丟錯。
  */
 export function splitEmptySources(specs: readonly SourceSpec[], checks: readonly CaptionCheck[]): { kept: SourceSpec[], empty: EmptySource[] } {
   const kept: SourceSpec[] = []

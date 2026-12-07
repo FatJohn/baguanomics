@@ -1,9 +1,9 @@
 # 使用指南
 
-讀者：要用 baguanomics 產候選 prompt 的 suanomics 維護者
+讀者：要用 baguanomics 產項目總表與候選 prompt 的 suanomics 維護者
 型別：接入指南
 
-從安裝到拿到候選 prompt 的 diff 共六步，前三步不花錢。來源參數、花費控制與輸出檔的完整清單在 [README](../README.md)；各段在做什麼見 [設計依據](architecture/design-basis.md)。
+從安裝到拿到項目總表與候選 prompt 的 diff 共六步，前三步不花錢。來源參數、花費控制與輸出檔的完整清單在 [README](../README.md)；各段在做什麼見 [設計依據](architecture/design-basis.md)。
 
 ## 前置條件
 
@@ -45,8 +45,8 @@
      "captions": [
        { "slug": "adhoc-youtube", "videoId": "<影片 id>", "url": "<影片網址>", "hasCaptions": true, "language": "zh-TW" }
      ],
-     "estimated_calls": 20,
-     "peak": 3
+     "estimated_calls": 2,
+     "peak": 1
    }
    ```
 
@@ -54,12 +54,27 @@
 
    直播頁選集後一集都沒有時，`emptySources` 列出該來源的 slug 與原因，`estimated_calls` 不算它，stderr 提醒真跑會停下。
 
-4. 拿掉 `--dry-run` 真跑。stderr 的最後印出呼叫次數與花費，stdout 的最後一行是 run 目錄的路徑。
+4. 拿掉 `--dry-run` 真跑。stderr 的最後印出呼叫次數與花費，stdout 的最後一行是 run 目錄的路徑。YouTube 與 podcast 來源每集抽一次思路軌跡，兩集以上再歸納一次方法。
 
    ```bash
    pnpm distill --specs <suanomics>/docs/prompt-specs/agents \
      --url 'https://www.youtube.com/watch?v=<影片 id>'
    ```
+
+   跑完後 run 目錄有下列檔案，`<slug>` 是第 3 步輸出的 `specs[].slug`，`E<n>` 的 n 是這一集在本次 run 的序號：
+
+   | 檔（相對 run 目錄） | 內容 |
+   |---|---|
+   | `per-source/<slug>.json` | 這個來源的 digest |
+   | `per-source/<slug>/transcripts/E<n>.txt` | 第 n 集送進模型的逐字稿 |
+   | `per-source/<slug>/trajectories/E<n>.json` | 第 n 集通過核對的軌跡 |
+   | `per-source/<slug>/methods.json` | 跨集歸納出的方法 |
+   | `per-source/<slug>/dropped.json` | 被丟掉的軌跡與方法，以及每條被丟的原因 |
+   | `merged-analyzer-prompt-draft.md`、`merged-analyzer-prompt-draft.json` | 合併後的草稿，第 5 步讀 `.json` |
+   | `llm-usage.json` | 每次 LLM 呼叫的 stage、token 與花費 |
+   | `run-log.jsonl` | 抽軌跡與歸納方法的事件紀錄 |
+
+   `per-source/<slug>/` 目錄與 `run-log.jsonl` 只有 YouTube 與 podcast 來源會產生。
 
 5. 用上一步印出的 run 目錄編譯候選。這一步不呼叫 LLM，可以重複跑。
 
@@ -67,12 +82,28 @@
    pnpm compile --run <run 目錄> --specs <suanomics>/docs/prompt-specs/agents
    ```
 
-6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條、幾條出處不明，再打開 `<run 目錄>/compiled/items.md` 項目總表。每條框架、用詞與紅線是一個項目，各自一個檔案，寫著來源 slug 與適用的 agent；同一條框架適用多個 agent 也只出現一次。項目裡的框架有「出處：」行，影片出處的網址帶 `t` 參數，點了跳到那一段；「數字來源：出處不明」表示框架裡的數字或經驗法則，講者沒講是引述誰。整段接在現行 prompt 後面的候選與 diff 仍在 `compiled/candidates/`、`compiled/diffs/`，想看整段效果時再看。
+6. 讀結果。先看 `<run 目錄>/compiled/summary.json` 確認產了哪些候選、濾掉幾條、幾條出處不明，再打開 `<run 目錄>/compiled/items.md` 項目總表。每列一個項目，連到 `compiled/items/<編號>.md`，寫著來源 slug 與適用的 agent；同一個項目適用多個 agent 也只出現一次。五種類型各自怎麼讀見下方〈讀項目總表〉。
 
    ```bash
    cat <run 目錄>/compiled/summary.json
    cat <run 目錄>/compiled/items.md
    ```
+
+## 讀項目總表
+
+總表的「類型」欄有五種，編號的字首對應類型。YouTube 與 podcast 來源只產方法與軌跡，skill markdown 與文字檔只產框架、用詞與紅線。
+
+| 類型 | 編號 | 項目檔的內容 | 讀的時候看什麼 |
+|---|---|---|---|
+| 框架 | `F01`… | 出處、whenToApply、description、questions | 「數字來源：出處不明」表示框架裡的數字或經驗法則，素材沒講是引述誰 |
+| 用詞 | `T01`… | 建議用詞、避免用詞、理由 | 用詞在適用的 agent 是否貼切 |
+| 紅線 | `R01`… | 一條「不得這樣寫」的規則 | 只適用 synthesizer 樣式的 agent |
+| 方法 | `M01`… | description、whenToUse，以及「依據：」下每筆軌跡編號、步驟與影片連結 | 點依據的連結回影片，確認講者在至少兩集真的這樣想 |
+| 軌跡 | `J01`… | 一個題目的討論按原順序列出每一步：時間戳連結、這一步在做什麼、括號裡是從上一步跳過來的理由、引號裡是講者原話 | 點時間戳回影片確認順序與原話；有「注意：引句含禁用語」那一行時，引句不能原樣搬進 prompt |
+
+軌跡項目名稱開頭的 `E<n>-T<條序>` 是軌跡編號，方法的依據用同一組編號指回軌跡；`E<n>` 對到 `per-source/<slug>/trajectories/E<n>.json`。影片連結的網址帶 `t` 參數，點了跳到那一段。
+
+框架、用詞與紅線另外排成整段接在現行 prompt 後面，候選在 `compiled/candidates/`、diff 在 `compiled/diffs/`，想看整段效果時再看。方法與軌跡不排進候選；總表只有這兩類時，候選與現行 prompt 相同、diff 是空檔，compile 會在 stderr 與 `summary.json` 的 `notes` 說明。
 
 ## 換成其他來源
 
@@ -107,7 +138,10 @@
 | 檢查字幕時請求失敗 | 開跑前列出請求失敗的影片，以 1 結束，沒有呼叫 LLM；`--skip-no-captions` 不跳過這些影片 | 多半是被 YouTube 限流或網路中斷，稍後再試 |
 | 直播頁選集後一集都沒有 | 開跑前丟錯「沒有可蒸餾的來源」並列出來源 slug 與原因，以 1 結束，沒有呼叫 LLM | 檢查直播頁網址，或確認頁面上有直播影片 |
 | `--rss` 的網址連不上、逾時或回非 2xx | 開跑前印出「抓不到 RSS feed」加狀態（HTTP 狀態碼、連線失敗的錯誤碼或逾時秒數）與 feed 網址，以 1 結束，沒有建 run 目錄、沒有呼叫 LLM（含 `--dry-run`）；開跑後才抓不到時訊息不寫「沒有呼叫 LLM」，已花的錢記在 `llm-usage.json` | 檢查 feed 網址，或稍後再試 |
-| 有框架因出處對不上被丟 | stderr 印出丟掉的條數與紀錄檔路徑，其餘框架照常輸出；`<slug>-dropped-frames.json` 記每條被丟框架的原始出處值與原因 | 讀紀錄檔判斷是出處留空、集數 id 抄錯、起訖顛倒還是超過片長；紀錄檔寫不進去時 stderr 印警告，其餘照常 |
+| 有軌跡或方法被丟 | stderr 印出丟掉的軌跡與方法條數與紀錄檔路徑，其餘照常輸出；`per-source/<slug>/dropped.json` 記每條的原始內容與原因 | 讀紀錄檔的 `reasons`：軌跡多半是引句在秒數附近的逐字稿找不到、引句超過 30 字或只有一步；方法多半是依據只涵蓋一集、依據指到不存在的軌跡或文字含數字 |
+| 全部集數都沒有抽出軌跡 | stderr 警告這個來源沒有產出，distill 照常完成；項目總表寫「這次 compile 沒有產出任何項目。」 | 讀 `dropped.json` 看是模型沒回軌跡還是全被丟；換素材或重跑 |
+| 只有一集有軌跡 | 不歸納方法、不呼叫 LLM，`methods.json` 是空陣列；`run-log.jsonl` 的 `methods.skipped` 事件記原因 | 要方法就給兩集以上 |
+| 抽軌跡或歸納方法的輸出連兩次不符格式 | distill 以 1 結束；`run-log.jsonl` 的 `retry` 事件記是哪一段、哪一集；已抽完的集數留在 `trajectories/` | 重跑一次，或換素材 |
 | feed 上沒有帶音檔的集數 | 開跑前丟錯「沒有可蒸餾的來源」並列出來源 slug，以 1 結束，沒有呼叫 LLM | 檢查 feed 網址 |
 | 語音轉文字估算超過 `BAGUANOMICS_MAX_USD` | 開跑前寫出估算金額、集數、分鐘數與上限，以 1 結束，沒有呼叫 LLM；`--dry-run` 在 stderr 提醒真跑會停下 | 調低 `--count` |
 | 選到的集數有不是 MP3 的 | 開跑前列出這些集數的音檔網址與格式，以 1 結束，沒有呼叫 LLM | 調整 `--count` 避開這些集數，或換 feed |
@@ -120,12 +154,11 @@
 | compile 缺 `--run` 或 `--specs` | 印出用法後以 2 結束 | 補上參數 |
 | metrics 缺 `--run` 或 `--items` | 印出用法後以 2 結束 | 補上參數 |
 | metrics 的總表有決定欄留空的列 | 印出花費與未決定的編號，不印採用率，以 1 結束 | 填完那些列的決定欄再跑 |
-| metrics 的總表決定欄不是三個合法值之一，或類型欄不是框架／用詞／紅線 | 丟錯並指出第幾行、哪個編號，以 1 結束 | 改成「採用」「改寫後採用」「不採用」其中之一 |
-| 彙整稿三次都命中禁用語 | distill 以 1 結束；`run-log.jsonl` 的 `retry` 事件記每次命中的原因 | 重跑一次，或換素材 |
+| metrics 的總表決定欄不是三個合法值之一，或類型欄不是框架／用詞／紅線／方法／軌跡 | 丟錯並指出第幾行、哪個編號，以 1 結束 | 改成「採用」「改寫後採用」「不採用」其中之一 |
 
 ## 下一步
 
-依項目總表逐條處理。重跑 compile 會整個重建 `compiled/` 並重新編號，填在原檔的決定會消失，所以先複製一份：`cp -R <run 目錄>/compiled <run 目錄>/review`。在 `review/items.md` 讀每列連到的項目檔，於決定欄填「採用」「改寫後採用」或「不採用」。填完後，把採用與改寫後採用的項目手動寫進對應 agent 的 suanomics prompt 常數；要寫進哪些 agent 看總表的「適用 agent」欄。改完再照 suanomics 的 [目標 prompt 規格的〈一致性怎麼維持〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#一致性怎麼維持) 重產規格檔。
+依項目總表逐條處理。重跑 compile 會整個重建 `compiled/` 並重新編號，填在原檔的決定會消失，所以先複製一份：`cp -R <run 目錄>/compiled <run 目錄>/review`。在 `review/items.md` 讀每列連到的項目檔，於決定欄填「採用」「改寫後採用」或「不採用」，五種類型填法相同。填完後，把採用與改寫後採用的項目手動寫進對應 agent 的 suanomics prompt 常數；要寫進哪些 agent 看總表的「適用 agent」欄。方法與軌跡沒有候選可以對照，寫進 prompt 的哪一段由你決定。改完再照 suanomics 的 [目標 prompt 規格的〈一致性怎麼維持〉](https://github.com/FatJohn/suanomics/blob/main/docs/prompt-specs/README.md#一致性怎麼維持) 重產規格檔。
 
 ## 衡量一次 run
 
@@ -135,8 +168,8 @@
 pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md
 ```
 
-- 採用率：決定為「採用」或「改寫後採用」的項目數 ÷ 總表項目數，框架、用詞、紅線分開算，另給合計。有任一列決定欄留空時，只列出未決定的編號、不算採用率，以 1 結束。
-- 花費：`llm-usage.json` 的總花費、呼叫次數與 token；集數是 `run-log.jsonl` 的 `segmenter.done` 筆數，只跑 skill 或本機檔的 run 沒有這個檔，算 0 集；每集花費、每個採用項目花費，以及各 stage 的次數、花費與占比。
+- 採用率：決定為「採用」或「改寫後採用」的項目數 ÷ 總表項目數，框架、用詞、紅線、方法、軌跡分開算，另給合計；總表沒有方法或軌跡項目時不列那一類。有任一列決定欄留空時，只列出未決定的編號、不算採用率，以 1 結束。
+- 花費：`llm-usage.json` 的總花費、呼叫次數與 token；集數是 `run-log.jsonl` 的 `trajectory.done` 筆數，只跑 skill 或本機檔的 run 沒有這個檔，算 0 集；每集花費、每個採用項目花費，以及各 stage 的次數、花費與占比。
 
 數字的定義與為什麼這樣算見 [#11 的結論留言](https://github.com/FatJohn/baguanomics/issues/11)。
 
