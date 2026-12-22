@@ -30,7 +30,7 @@ pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md
 pnpm gap --specs <suanomics>/docs/prompt-specs/agents --date <報告日 YYYY-MM-DD> --url '<當天節目的 YouTube 影片網址>' --dry-run
 ```
 
-CI（`.github/workflows/ci.yml`）在每個 PR 與 `main` 的 push 跑上面六條檢查與〈機械守門〉列的其他 CI 檢查。CI 不跑 distill，不需要 LLM 的 API key。不帶 `--dry-run` 的 `pnpm distill` 會花 LLM 費用，規則見下方〈LLM 與花費〉。
+CI（`.github/workflows/ci.yml`）在每個 PR 與 `main` 的 push 跑上面六條檢查與〈機械守門〉列的其他 CI 檢查。CI 不跑 distill 與 gap，不需要 LLM 的 API key。不帶 `--dry-run` 的 `pnpm distill` 與 `pnpm gap` 會花 LLM 費用，規則見下方〈LLM 與花費〉。
 
 ## Tech Stack（已鎖定，要換先開 issue）
 
@@ -94,7 +94,7 @@ CI 的檢查在 PR 與 `main` 的 push 自動跑，本機要先看結果時手�
 **LLM 與花費**
 - 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured` 與 `callTranscribe`，不在別處直接呼叫 `ai` 套件的 `generateText` 或 `transcribe`（HIGH）
 - 新增 LLM 呼叫路徑（新 stage、新來源類型、多一層重試或並行）時，同步更新 `src/cli/lib/prompt-research-distill-estimate.ts`，讓 `--dry-run` 的呼叫數與尖峰並行涵蓋它（HIGH）
-- 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
+- 真跑 distill 或 gap（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
 - 新增來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
 **依賴與設定**
 - 新增 dependency 前確認授權與 Apache-2.0 相容（例如 AGPL 不相容）（MEDIUM）
