@@ -35,9 +35,9 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 這些項目是刻意排除的範圍，不是漏做。清單見 [設計依據的〈不做的事〉](../architecture/design-basis.md#不做的事)。
 
-### agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
+### agent 不 merge PR，也不 push 到 `main`，全域工作流的「條件式 merge」授權在本 repo 也不適用；PR 開進 `main`，由維護者合併（HIGH）
 
-合併時機與方式由維護者決定；`main` 的 ruleset 要求走 PR，直接 push 會被擋，但 merge 按鈕擋不住有權限的 agent。
+合併時機與方式由維護者決定；`main` 的 ruleset 要求走 PR，直接 push 會被擋，但 merge 按鈕擋不住有權限的 agent。「條件式 merge」是維護者全域 agent 設定裡的機制：維護者先對某個 issue 授權，之後驗收、CI 等條件都成立時，agent 可以自己合併。
 
 ## 與 suanomics 的邊界
 

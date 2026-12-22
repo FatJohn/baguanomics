@@ -86,7 +86,7 @@ CI 的檢查在 PR 與 `main` 的 push 自動跑，本機要先看結果時手�
 - 不用 `--no-verify` 或任何方式跳過 husky 的 pre-commit 與 commit-msg hook；hook 擋下時修正內容再 commit（CRITICAL）
 - 不更換 `AGENTS.md`〈Tech Stack〉表裡的選型，也不引入表外的同類替代品；要換先開 issue（HIGH）
 - 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK）時，停下來開 issue 或問維護者（HIGH）
-- agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
+- agent 不 merge PR，也不 push 到 `main`，全域工作流的「條件式 merge」授權在本 repo 也不適用；PR 開進 `main`，由維護者合併（HIGH）
 **與 suanomics 的邊界**
 - 程式只寫 `--out` 指定的輸出目錄與 distill 的 run 目錄，不寫入 `--specs` 指向的目錄或 suanomics 的任何檔案（CRITICAL）
 - 合規檢查用的禁用語清單、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
