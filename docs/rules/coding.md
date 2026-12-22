@@ -35,9 +35,9 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 這些項目是刻意排除的範圍，不是漏做。清單見 [設計依據的〈不做的事〉](../architecture/design-basis.md#不做的事)。
 
-### agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
+### agent 不 merge PR，也不 push 到 `main`，全域工作流的「條件式 merge」授權在本 repo 也不適用；PR 開進 `main`，由維護者合併（HIGH）
 
-合併時機與方式由維護者決定；`main` 的 ruleset 要求走 PR，直接 push 會被擋，但 merge 按鈕擋不住有權限的 agent。
+合併時機與方式由維護者決定；`main` 的 ruleset 要求走 PR，直接 push 會被擋，但 merge 按鈕擋不住有權限的 agent。「條件式 merge」是維護者全域 agent 設定裡的機制：維護者先對某個 issue 授權，之後驗收、CI 等條件都成立時，agent 可以自己合併。
 
 ## 與 suanomics 的邊界
 
@@ -63,9 +63,9 @@ pre-commit 跑 gitleaks 擋金鑰，commit-msg 跑 commitlint；跳過就等於�
 
 開跑前的閘門只看估算值；估算漏掉的呼叫不會觸發 500 次與尖峰 10 的門檻。重試上限與並行數從各 stage export 的常數取，不在估算裡另寫數字。
 
-### 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
+### 真跑 distill 或 gap（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
 
-`--yes` 與花費上限是給人用的確認，agent 自己加上或調高就失去意義；`src/llm.ts` 的 `MODEL_PRICING` 裡不同 model 的單價差到 20 倍。
+distill 與 gap 都會呼叫 LLM、共用同一套估算閘與花費上限。`--yes` 與花費上限是給人用的確認，agent 自己加上或調高就失去意義；`src/llm.ts` 的 `MODEL_PRICING` 裡不同 model 的單價差到 20 倍。
 
 ### 新增來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
 

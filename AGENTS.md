@@ -3,7 +3,7 @@
 讀者：在本 repo 工作的 AI coding agent
 型別：規則
 
-本檔每個 session 全文載入，只放判斷規則適用性所需的一行標題、鎖定的選型與指令；規則的理由在 [程式碼規則](docs/rules/coding.md)。人類貢獻者的流程在 [CONTRIBUTING.md](CONTRIBUTING.md)。
+本檔每個 session 全文載入，只放判斷規則適用性所需的一行標題、鎖定的選型與指令；規則的理由在 [程式碼規則](docs/rules/coding.md)。開分支、commit、開 PR 的流程在 [CONTRIBUTING.md](CONTRIBUTING.md)，人與 agent 都照做。
 
 ## 專案是什麼
 
@@ -30,7 +30,7 @@ pnpm metrics --run <run 目錄> --items <run 目錄>/review/items.md
 pnpm gap --specs <suanomics>/docs/prompt-specs/agents --date <報告日 YYYY-MM-DD> --url '<當天節目的 YouTube 影片網址>' --dry-run
 ```
 
-CI（`.github/workflows/ci.yml`）在每個 PR 與 `main` 的 push 跑上面六條檢查與〈機械守門〉列的其他 CI 檢查。CI 不跑 distill，不需要 LLM 的 API key。不帶 `--dry-run` 的 `pnpm distill` 會花 LLM 費用，規則見下方〈LLM 與花費〉。
+CI（`.github/workflows/ci.yml`）在每個 PR 與 `main` 的 push 跑上面六條檢查與〈機械守門〉列的其他 CI 檢查。CI 不跑 distill 與 gap，不需要 LLM 的 API key。不帶 `--dry-run` 的 `pnpm distill` 與 `pnpm gap` 會花 LLM 費用，規則見下方〈LLM 與花費〉。
 
 ## Tech Stack（已鎖定，要換先開 issue）
 
@@ -86,7 +86,7 @@ CI 的檢查在 PR 與 `main` 的 push 自動跑，本機要先看結果時手�
 - 不用 `--no-verify` 或任何方式跳過 husky 的 pre-commit 與 commit-msg hook；hook 擋下時修正內容再 commit（CRITICAL）
 - 不更換 `AGENTS.md`〈Tech Stack〉表裡的選型，也不引入表外的同類替代品；要換先開 issue（HIGH）
 - 實作碰到設計依據〈不做的事〉列出的項目（寫入 suanomics、自動併入候選、依賴 suanomics 的 package、對 frame-style `none` 的 agent 產候選、agent 框架與繞過 `ai` 套件的 LLM SDK）時，停下來開 issue 或問維護者（HIGH）
-- agent 不 merge PR，也不 push 到 `main`；PR 開進 `main`，由維護者合併（HIGH）
+- agent 不 merge PR，也不 push 到 `main`，全域工作流的「條件式 merge」授權在本 repo 也不適用；PR 開進 `main`，由維護者合併（HIGH）
 **與 suanomics 的邊界**
 - 程式只寫 `--out` 指定的輸出目錄與 distill 的 run 目錄，不寫入 `--specs` 指向的目錄或 suanomics 的任何檔案（CRITICAL）
 - 合規檢查用的禁用語清單、抽象評價贅詞、agent 名稱與現行 prompt 只從 `--specs` 的規格檔讀，不在 `src/` 另寫一份清單；測試用的樣本放 `__fixtures__/`（HIGH）
@@ -94,7 +94,7 @@ CI 的檢查在 PR 與 `main` 的 push 自動跑，本機要先看結果時手�
 **LLM 與花費**
 - 呼叫 LLM 只經 `src/llm.ts` 的 `callStructured` 與 `callTranscribe`，不在別處直接呼叫 `ai` 套件的 `generateText` 或 `transcribe`（HIGH）
 - 新增 LLM 呼叫路徑（新 stage、新來源類型、多一層重試或並行）時，同步更新 `src/cli/lib/prompt-research-distill-estimate.ts`，讓 `--dry-run` 的呼叫數與尖峰並行涵蓋它（HIGH）
-- 真跑 distill（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
+- 真跑 distill 或 gap（不帶 `--dry-run`）前先跑一次 `--dry-run` 看估算；加 `--yes`、調高 `BAGUANOMICS_MAX_USD` 或把 `BAGUANOMICS_MODEL` 改成單價較高的 model 都要維護者當次同意（HIGH）
 - 新增來源類型前，確認素材的授權或條款允許送進 LLM 與改寫，條款連結附在 PR 說明（HIGH）
 **依賴與設定**
 - 新增 dependency 前確認授權與 Apache-2.0 相容（例如 AGPL 不相容）（MEDIUM）
