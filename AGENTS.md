@@ -3,7 +3,7 @@
 讀者：在本 repo 工作的 AI coding agent
 型別：規則
 
-本檔每個 session 全文載入，只放判斷規則適用性所需的一行標題、鎖定的選型與指令；規則的理由在 [程式碼規則](docs/rules/coding.md)。人類貢獻者的流程在 [CONTRIBUTING.md](CONTRIBUTING.md)。
+本檔每個 session 全文載入，只放判斷規則適用性所需的一行標題、鎖定的選型與指令；規則的理由在 [程式碼規則](docs/rules/coding.md)。開分支、commit、開 PR 的流程在 [CONTRIBUTING.md](CONTRIBUTING.md)，人與 agent 都照做。
 
 ## 專案是什麼
 

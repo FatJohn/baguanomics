@@ -7,11 +7,11 @@
 
 ## 流程
 
-1. 先有 issue。改動範圍、驗收條件寫在 issue 裡；要換 Tech Stack 或碰設計依據〈不做的事〉的項目，先在 issue 討論。
+1. 先有 issue；只改文件或只升級依賴的 PR 可以不開，理由寫在 PR 說明。改動範圍、驗收條件寫在 issue 裡；要換 Tech Stack 或碰設計依據〈不做的事〉的項目，先在 issue 討論。
 2. 先 `git fetch`，再從 `origin/main` 開分支。
 3. 小而頻繁地 commit，structural 與 behavioral 分開（見〈Commit〉）。
 4. 本機跑〈檢查〉的指令，先排掉會讓 CI 紅的問題。
-5. push 分支、開 PR 進 `main`，說明寫清楚改了什麼、怎麼驗的、關聯的 issue。CI 的 `ci` 與 `gitleaks` 兩個 check 都綠，維護者 review 後合併，agent 不自行 merge。
+5. push 分支、開 PR 進 `main`，說明寫清楚改了什麼、怎麼驗的、關聯的 issue（有的話）。CI 的 `ci` 與 `gitleaks` 兩個 check 都綠，維護者 review 後合併，agent 不自行 merge。
 
 ## Commit
 
