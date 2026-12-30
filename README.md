@@ -1,9 +1,12 @@
 # baguanomics
 
-讀者：維護 suanomics prompt 的開發者
-型別：入口
+<!-- 型別：入口 -->
 
-baguanomics 把財經素材蒸餾成可逐條審的項目，再依 suanomics 的目標 prompt 規格檔產出候選 prompt 與 diff。YouTube 與 podcast 的逐字稿蒸餾成講者的思路軌跡與跨集歸納的方法，只列在項目總表；skill markdown 與文字檔蒸餾成分析框架、用詞與紅線，同時排進候選 prompt。素材來源與輸出檔見下方表格。它只寫自己的輸出目錄，不改 suanomics 的任何檔案；要不要把項目併進 suanomics，由人在項目總表上逐條決定。
+baguanomics 是 [suanomics](https://github.com/FatJohn/suanomics)（台股開盤前總經報告）的 prompt 研究工具：把財經影片、podcast 與文字蒸餾成可逐條審的項目，再產出候選 prompt 與 diff。
+
+**English:** baguanomics is the prompt research tool behind [Suanomics](https://github.com/FatJohn/suanomics), a daily macro briefing for Taiwan stocks. It distills finance videos, podcasts and text into items you can review one by one, then generates candidate LLM prompts and diffs. Nothing is merged automatically; a person decides on each item.
+
+候選 prompt 依 suanomics 的目標 prompt 規格檔產生。YouTube 與 podcast 的逐字稿蒸餾成講者的思路軌跡與跨集歸納的方法，只列在項目總表；skill markdown 與文字檔蒸餾成分析框架、用詞與紅線，同時排進候選 prompt。素材來源與輸出檔見下方表格。它只寫自己的輸出目錄，不改 suanomics 的任何檔案；要不要把項目併進 suanomics，由人在項目總表上逐條決定。
 
 ## 快速開始
 
